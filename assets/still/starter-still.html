@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hand-drawn sketch: still starter</title>
+<script src="../rough.js"></script>
+<script src="../kit.js"></script>
+<style>
+/* STILL STARTER for the hand-drawn-sketch skill: one object, drawn fully on load, with no animation code.
+   Keep ../rough.js and ../kit.js reachable, then replace the block marked THE DRAWING. french-pastry.html beside this file is the full example.
+   The colours and the paper here are placeholders: each project brings its own look.
+   --brown is the one touch of colour, and it means coffee. */
+:root{--paper:oklch(98.4% .006 85);--ink:oklch(23% .012 60);--grey:oklch(62% .02 60);--brown:oklch(52% .095 58)}
+html,body{margin:0;background:var(--paper)}
+.stage{width:min(100%,800px);margin:0 auto}
+.sc{display:block;width:100%;height:100%;user-select:none}
+</style>
+</head>
+<body>
+<div class="stage"></div>
+<script>
+// ---------- two arrangements of the same drawing, not a crop: the narrow one is used below 640 px
+// vb is the canvas in fixed units; cup is the x, y, scale and tilt of the cup's group
+const LAYOUTS={
+  wide:  {vb:[800,420],cup:[392,268,1.9,-3]},
+  narrow:{vb:[400,340],cup:[194,212,1.5,-3]}
+};
+
+function build(host,narrow){
+  const LAY=narrow?LAYOUTS.narrow:LAYOUTS.wide;
+  host.innerHTML=`<svg class="sc" viewBox="0 0 ${LAY.vb[0]} ${LAY.vb[1]}" role="img" aria-label="A cup of coffee on a saucer, drawn loosely in pen, with brown coffee in the cup."><g class="cup"></g></svg>`;
+  const svg=host.firstChild,css=n=>getComputedStyle(svg).getPropertyValue(n).trim();
+  const K=sketchKit(svg,{ink:css('--ink'),paper:css('--paper')});
+  const {hand,loop,hat,scrib,blankPath,ell,poly,seg,grp}=K,PI=Math.PI;
+
+  // =====================================================================
+  // THE DRAWING. Replace this block. Work from a real photograph: write its proportions here as numbers, then draw.
+  // Here: a squat mug on its saucer. Mug a little wider than tall, saucer nearly twice the mug's width, handle half the mug's height.
+  // Own space: base centre 0,0; x right; y down; the saucer is about 156 units wide.
+  // The cup is scaled well above 1.2, so its outline uses the lower end of the loose range (amp 1.8).
+  // =====================================================================
+  {const g=grp(svg.querySelector('.cup'),...LAY.cup),put=n=>g.appendChild(n);
+   // the table: two short strokes, each off level
+   [[[-28,19],[26,16]],[[64,11],[106,15]]].forEach(([p,q])=>put(hand(seg(p,q),1.2,{stroke:css('--grey'),amp:.6,over:0,second:false})));
+   // the saucer: its paper first (the full closed shape), then one loop drawn by hand that misses its own start
+   put(blankPath(poly(ell(0,-4,78,15,0,2*PI,30))+'Z'));
+   put(hand(loop(1,-4,79,15,511,{ex:.14,miss:.07}),2,{amp:1.2,over:0,step:10}));
+   // the handle does not quite meet the cup
+   put(hand('M42,-56 C72,-64 73,-24 41,-18',1.9,{amp:1.4,over:2}));
+   // the cup: its left side stands taller than its right, and the outline is left open at the bottom right
+   put(blankPath('M-43,-68 C-44,-36 -36,-13 -22,-8 Q0,-3 22,-8 C34,-12 41,-34 40,-63 Z'));
+   put(hand('M-44,-70 C-46,-36 -37,-14 -21,-7',2,{amp:1.8,over:3}));
+   put(hand('M-26,-8 Q0,-1 19,-8',1.8,{amp:.8,over:3}));
+   put(hand('M23,-10 C36,-15 42,-34 40,-62',2,{amp:1.8,over:4}));
+   // the right side, gone over again: one restated line
+   put(hand('M43,-48 C43,-36 40,-25 35,-18',1,{amp:.8,over:0,second:false}));
+   // the rim, then the one touch of colour: coffee, scribbled a little off its outline
+   put(blankPath(poly(ell(-1,-66,42,10,0,2*PI,30))+'Z'));
+   put(hand(loop(-1,-66,42.5,10,512,{ex:.13}),1.8,{amp:.8,over:0,step:8}));
+   {const c=scrib(poly(ell(-1,-64.5,34,6.5,0,2*PI,24))+'Z',css('--brown'),{gap:2.6,w:1.6,ang:-42});c.setAttribute('transform','translate(1.2,.8)');put(c)}
+   // uneven hatching on the side turned away from the light, diagonal to the cup's edges
+   put(hat([20,-54],[20,-12],[37,-56],[31,-18],4,505))}
+}
+
+// ---------- fit: the block is sized from the width of its own element, and rebuilt when the width crosses 640 px
+const host=document.querySelector('.stage');let mode=null;
+const fit=()=>{const w=host.clientWidth,narrow=w<640,vb=(narrow?LAYOUTS.narrow:LAYOUTS.wide).vb;host.style.height=(w*vb[1]/vb[0]).toFixed(1)+'px';if(narrow!==mode){mode=narrow;build(host,narrow)}};
+new ResizeObserver(fit).observe(host);fit();
+// the skill's checking scripts look for this hook; a still has only one moment
+host._t=()=>({t:0,end:0});
+</script>
+</body>
+</html>

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tartelette aux fraises: a hand-drawn still</title>
+<script src="../rough.js"></script>
+<style>
+/* A single still illustration, drawn fully on load. No clock, no path, no growing words, no marker, no moving view.
+   THE LOOK OF THIS PIECE (its own; a look is never carried from one piece to the next):
+   --paper  warm cream paper.
+   --ink    one sepia-brown pen for every line; also used, scribbled, for chocolate glaze.
+   --grey   the counter, the shelves and shadows: things that only hold other things up.
+   --red    fruit. Only the strawberries of the hero tart are red, so the eye goes there first.
+   --red2   the same red in shadow (the turned-away side of each strawberry). Not a separate meaning.
+   --gold   baked pastry: the tart's shell, and one faint touch on each pastry in the background.
+   --cream  creme patissiere: the custard showing between the strawberries and the shell. Hero only.
+   The handwriting is Caveat, bundled with the skill. */
+@font-face{font-family:"Caveat";font-weight:600;src:url(../fonts/caveat-600-latin.woff2) format("woff2")}
+:root{--paper:oklch(97.4% .016 78);--ink:oklch(29% .035 45);--grey:oklch(63% .02 60);--red:oklch(59% .215 25);--red2:oklch(44% .17 20);--gold:oklch(77% .135 76);--cream:oklch(91% .085 96);--hand:"Caveat","Bradley Hand",cursive}
+html,body{margin:0;background:var(--paper)}
+.stage{width:min(100%,1100px);margin:0 auto}
+.sc{display:block;width:100%;height:100%;user-select:none}
+.far{opacity:.5}
+.hw{font-family:var(--hand);font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:3px;stroke-linejoin:round}
+</style>
+</head>
+<body>
+<div class="stage"></div>
+<script>
+const NS='http://www.w3.org/2000/svg';
+// random numbers that repeat exactly for the same seed, so the drawing is identical on every load
+const rnd=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+
+function build(host,narrow){
+  // ---------- two arrangements of the same drawings: a wide one (1100 by 600) and a narrow one (600 by 680)
+  // each entry is x, y, scale, tilt of a group
+  const VB=narrow?[600,680]:[1100,600];
+  const LAY=narrow?{shelfL:[168,196,1.02,-1.6],sign:[440,120,.8,-5],shelfR:[486,262,1.0,1.8],hero:[292,512,2.0,-1.2],counter:[[22,622,300,628],[322,630,580,623]]}
+                  :{shelfL:[232,206,1.28,-1.4],sign:[872,150,1,-4],shelfR:[905,322,1.25,1.6],hero:[548,432,2.12,-1.2],counter:[[104,547,520,553],[552,555,1004,547]]};
+  host.innerHTML=`<svg class="sc" viewBox="0 0 ${VB[0]} ${VB[1]}" role="img" aria-label="A strawberry tartlet on a plate on a patisserie counter, drawn in pen with red, gold and cream. Behind it, fainter, a shelf with a religieuse and an eclair, the word patisserie, and a small stack of macarons.">
+    <g class="far"></g><g class="near"></g></svg>`;
+  const svg=host.firstChild,$=q=>svg.querySelector(q),rc=rough.svg(svg),css=n=>getComputedStyle(svg).getPropertyValue(n).trim();
+  const ink=css('--ink'),paper=css('--paper'),grey=css('--grey'),red=css('--red'),red2=css('--red2'),gold=css('--gold'),cream=css('--cream');
+  const el=n=>document.createElementNS(NS,n);
+  const grp=(parent,tx,ty,s,rot)=>{const g=el('g');g.setAttribute('transform',`translate(${tx},${ty}) rotate(${rot||0}) scale(${s||1})`);parent.appendChild(g);return g};
+  const lerp=(p,q,k)=>[p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k],pt=p=>p[0].toFixed(1)+','+p[1].toFixed(1),seg=(p,q)=>`M${pt(p)} L${pt(q)}`;
+  const bowed=(a,b,k)=>{const dx=b[0]-a[0],dy=b[1]-a[1],m=Math.hypot(dx,dy)||1;return `M${pt(a)} Q${((a[0]+b[0])/2-dy/m*k).toFixed(1)},${((a[1]+b[1])/2+dx/m*k).toFixed(1)} ${pt(b)}`};
+  const poly=pts=>'M'+pts.map(pt).join(' L');
+
+  // ---------- THE PEN (from the skill's starter, unchanged): wanders, overshoots its ends, heavier lines get a second shorter pass
+  const probe=el('path');probe.setAttribute('fill','none');probe.setAttribute('stroke','none');svg.appendChild(probe);const hr=rnd(4107);
+  const hand=(d,w,o={})=>{probe.setAttribute('d',d);const Lh=probe.getTotalLength(),n=Math.max(3,Math.round(Lh/(o.step||15))),amp=o.amp==null?1.3:o.amp,over=o.over==null?3:o.over,g=el('g');
+    const pass=(a,from,to)=>{const p1=hr()*6.28,p2=hr()*6.28,pts=[];for(let i=0;i<=n;i++){const t=from+(to-from)*i/n,l=t*Lh,p=probe.getPointAtLength(l),q=probe.getPointAtLength(Math.min(Lh,l+1)),b=probe.getPointAtLength(Math.max(0,l-1)),tx=(q.x-b.x)||1,ty=q.y-b.y,m=Math.hypot(tx,ty)||1,k=a*(Math.sin(t*5.3+p1)*.6+Math.sin(t*12.1+p2)*.4),e=i===0?-over*(from===0?1:0):i===n?over*(to===1?1:0):0;
+        pts.push([p.x-ty/m*k+tx/m*e,p.y+tx/m*k+ty/m*e])}return pts};
+    g.appendChild(rc.curve(pass(amp,0,1),{stroke:o.stroke||ink,strokeWidth:w,roughness:o.r==null?.35:o.r,seed:Math.round(hr()*9999)+1,disableMultiStroke:true}));
+    if(o.second!==false&&w>1.3)g.appendChild(rc.curve(pass(amp*1.25,.1+hr()*.08,.9-hr()*.08),{stroke:o.stroke||ink,strokeWidth:w*.75,roughness:o.r==null?.35:o.r,seed:Math.round(hr()*9999)+1,disableMultiStroke:true}));
+    return g};
+  // every rough.js call gets a fixed seed; without one rough.js falls back to Math.random and the drawing changes on each load
+  let sdn=300;const sd=()=>++sdn;
+  // a patch of paper laid first, so nothing behind shows through a shape. Always the full closed shape, even when the outline is left open.
+  const blank=d=>rc.path(d,{seed:1,stroke:'none',fill:paper,fillStyle:'solid',roughness:0});
+  // a scribbled patch of colour (dense zigzag), and hatching for a shaded side
+  const scrib=(d,col,o={})=>rc.path(d,{seed:sd(),stroke:'none',fill:col,fillStyle:'zigzag',hachureGap:o.gap||2.1,fillWeight:o.w||1.7,hachureAngle:o.ang==null?-40:o.ang,roughness:o.r==null?1.5:o.r});
+  const hatch=(d,col,o={})=>rc.path(d,{seed:sd(),stroke:'none',fill:col,fillStyle:'hachure',hachureGap:o.gap||4.2,fillWeight:o.w||1,hachureAngle:o.ang==null?-52:o.ang,roughness:o.r==null?1.5:o.r});
+  // points on an ellipse between two angles (0 is right, a quarter turn is the near side, y grows downward)
+  const ell=(cx,cy,rx,ry,a0,a1,n=18)=>{const pts=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;pts.push([cx+rx*Math.cos(a),cy+ry*Math.sin(a)])}return pts};
+  // a round thing drawn by hand: one turn and a tenth, drifting outward so the end misses the start
+  const loop=(cx,cy,rx,ry,w,o={})=>{const a0=o.a0==null?-2.2:o.a0,turn=o.turn||1.09,dr=o.drift==null?.045:o.drift,ph=o.ph||0,n=40,pts=[];
+    for(let i=0;i<=n;i++){const k=i/n,a=a0+k*turn*6.2832,r=1+dr*k+.018*Math.sin(2*a+ph);pts.push([cx+rx*r*Math.cos(a),cy+ry*r*Math.sin(a)])}
+    return hand(poly(pts),w,{amp:o.amp==null?1:o.amp,over:o.over==null?2:o.over,step:o.step||12,stroke:o.stroke,second:o.second})};
+  const PI=Math.PI;
+
+  // =====================================================================
+  // THE HERO: a tartelette aux fraises (individual strawberry tart) on a small white plate.
+  // Why this pastry: its three features are unmistakable in a loose doodle (a fluted shell, whole red strawberries
+  // standing tips up, a shine on each), and red is the most appetising single colour a pen drawing can carry.
+  //
+  // REFERENCES, opened large on Wikimedia Commons and read by eye:
+  // 1. "Tarte aux fraises (Le Cafe Francais) fevrier 2023.jpg": a tartlet seen from low and close.
+  //    whole tart width to height about 1.15 to 1. The shell shows as a band about 0.17 of the total height.
+  //    Six whole strawberries stand tips up, two large in front and four behind; the back ones show a third to a half.
+  //    A front strawberry is about 0.69 as wide as it is tall, widest a quarter of the way up, about 0.4 of the tart's width.
+  //    The shell's edge is scalloped: six lobes show across the front, wider in the middle than at the sides.
+  //    Each strawberry carries a white shine on its upper left and seeds in loose rows. Plate about 1.45 tart widths.
+  // 2. "Tarte aux fraises (Nice).jpg": a tartlet seen from three-quarters above.
+  //    shell opening 270 wide by 150 deep (0.55); wall height about 0.2 of the width; the base narrower than the rim, about 0.85;
+  //    the heap of fruit rises about 0.3 of the width above the rim; yellow custard shows between fruit and shell at the front.
+  // CHOSEN VIEW, between the two: rim 150 wide by 34 deep (0.23), wall 30 high (0.2), base 0.83 of the rim,
+  // five strawberries (three front, two behind), front ones 0.66 to 0.7 wide to tall, whole tart about 1.3 to 1, plate 1.5 tart widths.
+  // Own space: base centre 0,0; x right; y down; the tart is 150 units wide.
+  // =====================================================================
+  {const g=grp($('.near'),...LAY.hero),put=n=>g.appendChild(n),jr=rnd(88),j=k=>(jr()-.5)*2*k;
+   // the counter under the plate: a few strokes, each off level
+   [[[-150,36],[-104,39]],[[-64,44],[30,41]],[[-20,50],[38,49]],[[128,40],[160,37]]].forEach(([p,q])=>put(hand(seg(p,q),1.1,{stroke:grey,amp:.6,over:1,second:false})));
+   // the plate: its paper first, then a hand-drawn rim that does not quite close, a restated front edge and a short inner line
+   put(blank(poly(ell(2,6,115,28,0,2*PI,30))+'Z'));
+   put(loop(2,6,113,26.5,1.9,{a0:-2.5,amp:1.5,ph:1.2,drift:.035}));
+   put(hand(poly(ell(4,10,108,27,.82*PI,.3*PI,12)),1.2,{amp:.8,over:2}));
+   put(hand(poly(ell(0,8,85,17.5,.86*PI,.58*PI,8)),1,{amp:.7,over:1,second:false}));
+   put(hand(poly(ell(3,8,86,18,.4*PI,.1*PI,8)),1,{amp:.7,over:1,second:false}));
+
+   // the shell's opening: paper, the baked edge as one stroke of gold round the ring, custard inside it, the far rim in pen
+   const R=[0,-34,75,17];
+   put(blank(poly(ell(R[0],R[1],R[2]+1,R[3]+1,0,2*PI,30))+'Z'));
+   put(scrib(poly(ell(0,-33.5,69,14.6,0,2*PI,30))+'Z',cream,{gap:2.3,w:1.6,ang:-18}));
+   put(loop(0,-34,72,15.6,4.6,{stroke:gold,amp:.5,over:0,second:false,a0:-1.7,turn:1.02,drift:0}));
+   put(hand(poly(ell(R[0],R[1],R[2],R[3],1.04*PI,1.97*PI,20)),1.4,{amp:.9,over:2}));
+
+   // one strawberry: stands on its cut end, tip up. x,y is the middle of its base, w by h its size, lean in degrees, f true for the front row.
+   const berry=(x,y,w,h,lean,f)=>{const c=Math.cos(lean*PI/180),s=Math.sin(lean*PI/180),T=(u,v)=>[x+(u*w+j(.05*w))*c-(v*h)*s,y+(u*w)*s+(v*h+j(.035*h))*c],q=p=>pt(p);
+     const P0=T(-.5,-.27),C1=T(-.55,-.6),C2=T(-.14,-.98),P1=T(.02,-1),C3=T(.15,-.99),C4=T(.57,-.56),P2=T(.5,-.23),C5=T(.5,.09),C6=T(-.5,.11);
+     const closed=`M${q(P0)} C${q(C1)} ${q(C2)} ${q(P1)} C${q(C3)} ${q(C4)} ${q(P2)} C${q(C5)} ${q(C6)} ${q(P0)}Z`;
+     put(blank(closed));
+     // the colour is scribbled a little off its outline, down and to the right, as a quick hand fills in
+     const off=n=>{n.setAttribute('transform','translate(1.5,1.1)');return put(n)};
+     off(scrib(closed,red,{gap:2.25,w:1.7,ang:-38+lean*2,r:2.1}));
+     // the side turned away from the light, in the darker red
+     off(scrib(`M${q(P1)} C${q(C3)} ${q(C4)} ${q(P2)} C${q(T(.36,-.02))} ${q(T(.16,.02))} ${q(T(.06,0))} C${q(T(.3,-.3))} ${q(T(.24,-.74))} ${q(P1)}Z`,red2,{gap:2.5,w:1.4,ang:28,r:2}));
+     // the shine: paper left showing on the upper left, as glaze catches the light
+     put(hand(`M${q(T(-.12,-.8))} Q${q(T(-.3,-.66))} ${q(T(-.33,-.44))}`,w*.085,{stroke:paper,amp:.4,over:0,second:false,step:6}));
+     put(hand(seg(T(-.04,-.86),T(.03,-.84)),w*.06,{stroke:paper,amp:0,over:0,second:false}));
+     // the outline: left side and over the tip, then the right side as its own stroke that misses the first; the base only on front fruit
+     put(hand(`M${q(T(-.47,-.1))} C${q(C1)} ${q(C2)} ${q(P1)} C${q(T(.12,-1.0))} ${q(T(.2,-.96))} ${q(T(.27,-.9))}`,f?1.9:1.5,{amp:1.5,over:3,step:11}));
+     put(hand(`M${q(T(.17,-1.01))} C${q(T(.36,-.9))} ${q(C4)} ${q(P2)}`,f?1.7:1.3,{amp:1.4,over:3,step:11}));
+     if(f)put(hand(`M${q(T(.47,-.08))} C${q(C5)} ${q(T(-.2,.08))} ${q(T(-.34,.02))}`,1.3,{amp:.5,over:1,step:8,second:false}));
+     // a few seeds, in loose rows, fewer than the fruit has
+     (f?[[-.22,-.28],[.02,-.36],[.24,-.3],[-.1,-.54],[.14,-.56],[-.32,-.08],[-.06,-.12],[.2,-.08],[.06,-.76]]:[[-.12,-.5],[.1,-.62],[-.26,-.3],[.02,-.8]]).forEach(([u,v])=>{const a=T(u+j(.04),v+j(.03));put(hand(seg(a,[a[0]+1.3+j(.9),a[1]+2.9]),1.15,{amp:0,over:0,second:false}))})};
+   // back row first, then the front row from left to right
+   berry(-20,-45,33,58,-12,false);berry(28,-46,35,62,9,false);
+   berry(-42,-27,42,60,-11,true);berry(47,-29,37,52,16,true);berry(5,-23,47,69,4,true);
+
+   // the shell's wall, in front of the fruit: scallops along the rim, flutes down to a narrower base
+   const B=[1.5,-2.5,62,13],N=9,th=[];
+   // where one scallop ends and the next begins, as angles along the near half of the rim, unevenly spaced
+   for(let i=0;i<=N;i++)th.push(PI-(PI*i/N)+(i>0&&i<N?j(.05):0));
+   const rimP=a=>[R[0]+R[2]*Math.cos(a),R[1]+R[3]*Math.sin(a)],baseP=a=>[B[0]+B[2]*Math.cos(a),B[1]+B[3]*Math.sin(a)];
+   const wall=poly(ell(R[0],R[1],R[2]+2,R[3]-1,PI,0,20).concat(ell(B[0],B[1],B[2],B[3],0,PI,20)))+'Z';
+   put(blank(wall));
+   put(scrib(wall,gold,{gap:2.0,w:1.8,ang:-64}));
+   // shade on the right third of the wall, diagonal to its edges
+   put(hatch(poly(ell(R[0],R[1],R[2]+1,R[3]+2,.36*PI,0,8).concat(ell(B[0],B[1],B[2],B[3],0,.4*PI,8)))+'Z',ink,{gap:3.4,ang:-58,w:.9}));
+   // flutes: one from most joints, bowed, some stopping short; two are left out on purpose
+   th.forEach((a,i)=>{if(i===0||i===N||i===2||i===6)return;const p=rimP(a),q=lerp(p,baseP(a+j(.03)),i%3?1:.78);put(hand(bowed([p[0],p[1]+2],q,i<N/2?1.6:-1.6),1,{amp:.4,over:1,second:false}))});
+   // the two sides of the wall: the left one heavy and restated, the right one stopping short of the base
+   put(hand(bowed(rimP(PI),baseP(PI),-2),2,{amp:.8,over:3}));
+   put(hand(bowed([rimP(PI)[0]-2.6,rimP(PI)[1]+7],[baseP(PI)[0]-2.2,baseP(PI)[1]-3],-1.5),1,{amp:.5,over:1,second:false}));
+   put(hand(bowed(rimP(0),lerp(rimP(0),baseP(0),.8),2),1.8,{amp:.8,over:3}));
+   // the base: the near edge, heaviest line in the drawing, left open at the right
+   put(hand(poly(ell(B[0],B[1],B[2],B[3],PI,.13*PI,16)),2.3,{amp:1.1,over:3}));
+   // the scalloped rim, one continuous stroke of uneven bumps
+   {let d='M'+pt(rimP(th[0]));for(let i=1;i<=N;i++){const m=(th[i-1]+th[i])/2,k=5.5+jr()*3;d+=` Q${pt([R[0]+(R[2]+k*.9)*Math.cos(m),R[1]+(R[3]+k*1.7)*Math.sin(m)+1.5])} ${pt(rimP(th[i]))}`}
+    put(hand(d,2,{amp:.5,over:2.5,step:4.5}))}
+
+   // the shop's ticket, standing in front of the plate. Tickets like this stand among the cakes in the reference vitrine (see below).
+   {const a=[58,49],b=[121,42],c=[118,7],d=[55,13];
+    put(blank(poly([a,b,c,d])+'Z'));
+    [[d,a,1.4],[a,b,1.7],[b,c,1.4],[c,lerp(c,d,.9),1.2]].forEach(([p,q,w],i)=>put(hand(bowed(p,q,i%2?-1:1.2),w,{amp:.6,over:2.5})));
+    const t=el('g');t.setAttribute('transform','matrix(.994,-.108,.05,.998,60,31)');
+    t.innerHTML='<text class="hw" x="4.5" y="0" style="font-size:14.5px;stroke-width:1.5px">tarte aux</text><text class="hw" x="11" y="13.5" style="font-size:14.5px;stroke-width:1.5px">fraises</text>';put(t)}}
+
+  // the counter's front edge: two long strokes that do not meet, in the grey of things that hold other things up
+  LAY.counter.forEach(([x1,y1,x2,y2],i)=>$('.near').insertBefore(hand(bowed([x1,y1],[x2,y2],i?-2:2.5),1.5,{stroke:grey,amp:1.6,over:3}),$('.near').firstChild));
+
+  // =====================================================================
+  // THE SHOP, held fainter (the .far group at half strength), same pen, same widths.
+  // REFERENCES (Wikimedia Commons, opened large):
+  // 3. "Vitrine de la patisserie L. Bourbon a Brive-la-Gaillarde, France.JPG": a glass case with two tiers of small cakes.
+  //    A glass shelf shows as two thin lines close together. Eclairs about 3 long to 1 high with a glazed top band about a third of the height.
+  //    Religieuses: a small ball on a large one, upper about 0.55 of the lower's width, whole about 1.3 tall to 1 wide,
+  //    glaze capping each ball to about its middle, a ruff of cream between. Macarons about 2 wide to 1 high, a ruffled foot round the middle.
+  //    Small white tickets stand among the cakes.
+  // 4. "Patisserie Stohrer (Paris).jpg": the shop's word lettered wide across the front; lettering about a sixth of the band's height.
+  //    Here the word is written on the back wall in handwriting. The exact lettering is not traced: provisional.
+  // =====================================================================
+  // the left shelf: a religieuse and an eclair
+  {const g=grp($('.far'),...LAY.shelfL),put=n=>g.appendChild(n);
+   // the glass shelf: one line, a shorter second line under it for the thickness of the glass, and a bracket
+   put(hand(bowed([-146,3],[150,-2],2),1.7,{amp:1.5,over:4}));
+   put(hand(bowed([-128,10],[96,6],1.5),1,{amp:1,over:2,second:false}));
+   put(hand('M-112,11 L-110,30 L-92,11',1.1,{amp:.5,over:1.5,second:false}));
+   // religieuse: lower ball 62 wide, upper ball 34 wide (0.55), whole 84 tall (1.35 to 1)
+   {const r=grp(g,-66,0,1,2.5),p=n=>r.appendChild(n);
+    const low='M-29,-8 C-36,-26 -26,-54 1,-54 C27,-54 37,-28 30,-8 C22,2 -22,2 -29,-8Z',up='M-15,-58 C-19,-70 -10,-81 3,-81 C16,-81 22,-68 17,-58 C10,-50 -8,-50 -15,-58Z';
+    p(blank(low));p(blank(up));
+    p(scrib('M-30,-14 C-28,2 28,3 31,-15 C20,-10 -18,-9 -30,-14Z',gold,{gap:2.6,w:1.5,ang:-30}));
+    // chocolate glaze, scribbled in ink, with a dripping lower edge
+    p(scrib('M-30,-31 C-27,-56 26,-57 31,-30 q-5,8 -11,1 q-5,9 -12,1 q-6,8 -13,0 q-6,7 -12,-1 q-4,5 -13,-2Z',ink,{gap:2.4,w:1.4,ang:-48}));
+    p(scrib('M-15,-66 C-14,-83 17,-83 18,-65 q-5,6 -10,0 q-6,6 -11,1 q-6,5 -12,-2Z',ink,{gap:2.4,w:1.4,ang:-48}));
+    p(hand('M-29,-8 C-36,-26 -26,-54 1,-54 C27,-54 37,-28 30,-8',1.7,{amp:1.2,over:2.5}));
+    p(hand('M27,-3 C14,3 -16,3 -27,-5',1.5,{amp:.8,over:2}));
+    p(hand('M-15,-58 C-19,-70 -10,-81 3,-81 C16,-81 22,-68 18,-59',1.5,{amp:.9,over:2}));
+    // the ruff of cream between the two balls: uneven bumps, not a repeating wave
+    p(hand('M-19,-52 q3,-8 8,-1 q5,-9 9,0 q3,-7 9,-1 q5,-8 10,1',1.2,{amp:.6,over:1.5,step:5,second:false}));
+    p(loop(3,-85,3.2,3,1.1,{amp:.2,over:.5,second:false,step:4}))}
+   // eclair: 112 long by 36 high (3.1 to 1), glaze over the top third
+   {const e=grp(g,70,-1,1,-3),p=n=>e.appendChild(n);
+    const body='M-50,-4 C-61,-8 -61,-29 -48,-32 L44,-36 C60,-37 63,-10 50,-4Z';
+    p(blank(body));
+    p(scrib('M-52,-14 C-54,-6 -50,-4 -46,-4 L48,-4 C56,-6 57,-12 56,-17 C30,-12 -30,-10 -52,-14Z',gold,{gap:2.6,w:1.5,ang:-30}));
+    p(scrib('M-53,-20 C-56,-30 -48,-33 -42,-33 L44,-37 C56,-37 59,-28 56,-22 q-8,6 -15,0 q-10,6 -19,1 q-10,7 -21,0 q-9,6 -19,1 q-9,5 -17,0 q-8,4 -15,-2Z',ink,{gap:2.4,w:1.4,ang:-48}));
+    // the shine along the glaze: paper showing
+    p(hand('M-34,-29 L16,-32',2.2,{stroke:paper,amp:.4,over:0,second:false}));
+    p(hand('M-49,-5 C-61,-9 -61,-29 -47,-32 L44,-36 C58,-37 62,-16 54,-8',1.7,{amp:1.2,over:2.5}));
+    p(hand('M-40,-3 L46,-3',1.6,{amp:.9,over:3}))}}
+
+  // the right shelf: three macarons in a leaning stack
+  {const g=grp($('.far'),...LAY.shelfR),put=n=>g.appendChild(n);
+   put(hand(bowed([-96,-1],[92,3],-2),1.7,{amp:1.5,over:4}));
+   put(hand(bowed([-60,7],[84,10],-1.2),1,{amp:1,over:2,second:false}));
+   put(hand('M62,10 L64,28 L80,10',1.1,{amp:.5,over:1.5,second:false}));
+   // one macaron: 46 wide by 23 high (2 to 1). top says whether to touch its shell with gold.
+   const mac=(x,y,rot,top)=>{const m=grp(g,x,y,1.14,rot),p=n=>m.appendChild(n);
+     p(blank('M-23,-12 C-23,-28 23,-28 23,-12 L22,-5 C20,2 -20,2 -22,-5Z'));
+     if(top)p(scrib('M-22,-13 C-21,-27 21,-27 22,-13Z',gold,{gap:2.6,w:1.5,ang:-30}));
+     p(hand('M-23,-12 C-22,-28 22,-29 23,-13',1.6,{amp:.9,over:2}));
+     // the ruffled foot, drawn as uneven little bumps
+     p(hand('M-23,-12 q4,4 7,0 q4,3 8,1 q3,4 8,0 q4,3 7,0 q5,4 9,-1 q3,2 7,-1',1,{amp:.4,over:1,step:4,second:false}));
+     p(hand('M-21,-6 q5,-3 9,0 q5,-3 10,0 q4,-3 9,0 q5,-2 13,0',1,{amp:.4,over:1,step:4,second:false}));
+     p(hand('M-22,-5 C-19,2 19,3 22,-4',1.5,{amp:.7,over:2}))};
+   mac(2,-1,-2,false);mac(11,-27,6,false);mac(-1,-53,-8,true)}
+
+  // the shop's word, on the wall above the macarons, with a swash under it
+  {const g=grp($('.far'),...LAY.sign);
+   g.innerHTML='<text class="hw" text-anchor="middle" x="0" y="0" style="font-size:74px;stroke-width:5px">pâtisserie</text>';
+   g.appendChild(hand('M-112,22 C-40,30 40,12 126,20',1.6,{amp:1.6,over:4}));
+   g.appendChild(hand('M-30,31 C6,34 40,28 70,31',1,{amp:.8,over:2,second:false}))}
+}
+
+// ---------- fit: the block is sized from the width of its own element; the narrow arrangement is used below 640
+const host=document.querySelector('.stage');let mode=null;
+const fit=()=>{const w=host.clientWidth,narrow=w<640;host.style.height=(w*(narrow?680/600:600/1100)).toFixed(1)+'px';if(narrow!==mode){mode=narrow;build(host,narrow)}};
+new ResizeObserver(fit).observe(host);fit();
+// the skill's checking scripts look for this hook; a still has only one moment
+host._t=()=>({t:0,end:0});
+</script>
+</body>
+</html>

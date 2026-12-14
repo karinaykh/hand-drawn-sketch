@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hand-drawn sketch: starter</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<script src="rough.js"></script>
+<style>
+/* STARTER for the hand-drawn-sketch skill. Copy this file, rough.js and the fonts folder next to each other, then replace the drawing in "THE DRAWING" below.
+   ?t=<seconds> or ?t=end freezes one moment (use it to check stills); with no ?t it plays once when it comes into view.
+   The colours, the font and the paper here are placeholders: each project brings its own look. */
+:root{--paper:oklch(98.4% .006 85);--ink:oklch(23% .012 60);--hand:"Gaegu","Bradley Hand","Segoe Print",cursive}
+html,body{height:100%}
+body{margin:0;background:var(--paper)}
+.stage{height:100vh}
+.sc{display:block;width:100%;height:100%;user-select:none}
+/* every pen stroke is its own path, hidden until the clock reaches it; pathLength=1 makes "how much is drawn" a number from 0 to 1 */
+.st{stroke-dasharray:1 2;stroke-dashoffset:1;opacity:0}
+.fl,.wipe{opacity:0}
+/* handwriting on the drawing: a thin edge of paper round the letters keeps a line behind a word from cutting through it */
+.hw{font-family:var(--hand);font-size:34px;fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round;opacity:0}
+.mult{mix-blend-mode:multiply}
+</style>
+</head>
+<body>
+<div class="stage"></div>
+<script>
+const NS='http://www.w3.org/2000/svg',QS=new URLSearchParams(location.search);
+// a random number generator that always gives the same numbers for the same seed: the drawing must look the same on every load and every frame
+const rnd=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+
+function mount(host){
+  // ---------- the canvas: draw in fixed units (here 800 by 500) and let the viewBox fit it to the screen
+  host.innerHTML=`<svg class="sc" viewBox="0 0 800 500" role="img" aria-label="A closed book, drawn in pen, with a strip of pink marker under it.">
+    <g class="book"></g><g class="note"><text class="hw" x="470" y="330" style="--d:.5s">a book</text></g></svg>`;
+  const svg=host.firstChild,$=q=>svg.querySelector(q),rc=rough.svg(svg),css=n=>getComputedStyle(svg).getPropertyValue(n).trim(),ink=css('--ink'),paper=css('--paper');
+  const el=n=>document.createElementNS(NS,n);
+  const grp=(parent,tx,ty,s,rot)=>{const g=el('g');g.setAttribute('transform',`translate(${tx},${ty}) rotate(${rot||0}) scale(${s||1})`);parent.appendChild(g);return g};
+  const lerp=(p,q,k)=>[p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k],pt=p=>p[0].toFixed(1)+','+p[1].toFixed(1),seg=(p,q)=>`M${pt(p)} L${pt(q)}`;
+  const bowed=(a,b,k)=>{const dx=b[0]-a[0],dy=b[1]-a[1],m=Math.hypot(dx,dy)||1;return `M${pt(a)} Q${((a[0]+b[0])/2-dy/m*k).toFixed(1)},${((a[1]+b[1])/2+dx/m*k).toFixed(1)} ${pt(b)}`};
+
+  // ---------- THE PEN. A line as a hand draws it: it wanders a little to either side, starts and ends a touch past the path,
+  //            and (for heavier lines) a second, shorter pass rides over the first, so the line swells in the middle and thins at its ends.
+  //            d: any SVG path; w: line width; o: {stroke, amp (how far it wanders), over (overshoot), step (distance between wobbles), second:false (one pass only), r (roughness)}
+  const probe=el('path');probe.setAttribute('fill','none');probe.setAttribute('stroke','none');svg.appendChild(probe);const hr=rnd(77);
+  const hand=(d,w,o={})=>{probe.setAttribute('d',d);const Lh=probe.getTotalLength(),n=Math.max(3,Math.round(Lh/(o.step||15))),amp=o.amp==null?1.3:o.amp,over=o.over==null?3:o.over,g=el('g');
+    const pass=(a,from,to)=>{const p1=hr()*6.28,p2=hr()*6.28,pts=[];for(let i=0;i<=n;i++){const t=from+(to-from)*i/n,l=t*Lh,p=probe.getPointAtLength(l),q=probe.getPointAtLength(Math.min(Lh,l+1)),b=probe.getPointAtLength(Math.max(0,l-1)),tx=(q.x-b.x)||1,ty=q.y-b.y,m=Math.hypot(tx,ty)||1,k=a*(Math.sin(t*5.3+p1)*.6+Math.sin(t*12.1+p2)*.4),e=i===0?-over*(from===0?1:0):i===n?over*(to===1?1:0):0;
+        pts.push([p.x-ty/m*k+tx/m*e,p.y+tx/m*k+ty/m*e])}return pts};
+    g.appendChild(rc.curve(pass(amp,0,1),{stroke:o.stroke||ink,strokeWidth:w,roughness:o.r==null?.35:o.r,seed:Math.round(hr()*9999)+1,disableMultiStroke:true}));
+    if(o.second!==false&&w>1.3)g.appendChild(rc.curve(pass(amp*1.25,.1+hr()*.08,.9-hr()*.08),{stroke:o.stroke||ink,strokeWidth:w*.75,roughness:o.r==null?.35:o.r,seed:Math.round(hr()*9999)+1,disableMultiStroke:true}));
+    return g};
+  // a patch of paper laid first, so nothing behind shows through a shape
+  const blank=pts=>rc.polygon(pts,{stroke:'none',fill:paper,fillStyle:'solid',roughness:0,seed:1});
+  // hatching for a shaded side
+  const shade=(pts,seed)=>rc.polygon(pts,{seed,stroke:'none',fill:'oklch(52% .014 60)',fillStyle:'hachure',hachureGap:4.5,fillWeight:1,hachureAngle:-58,roughness:1.3});
+
+  // ---------- TIMING. strokes() cuts what was just drawn into single pen strokes and gives each a start (--w) and a length (--d), in drawing order.
+  //            st = {t: the running time, speed: units of line per second}. Two passes over the same line are drawn together.
+  const strokes=(node,st,opt={})=>{const speed=opt.speed||st.speed;[...node.querySelectorAll('path')].forEach(p=>{
+    if(p.classList.contains('wipe')){const d=opt.wipe||.7;p.style.setProperty('--w',st.t.toFixed(2)+'s');p.style.setProperty('--d',d+'s');st.t+=d*.8;return}
+    if(p.getAttribute('stroke')==='none'){p.classList.add('fl');p.style.setProperty('--w',st.t.toFixed(2)+'s');return}
+    const seen=[];p.getAttribute('d').split(/(?=M)/).filter(d=>d.trim()).forEach(d=>{const q=p.cloneNode();q.setAttribute('d',d);p.before(q);const len=q.getTotalLength(),a=q.getPointAtLength(0);
+      const twin=seen.find(s=>Math.hypot(s.x-a.x,s.y-a.y)<9&&Math.abs(s.len-len)<Math.max(8,len*.2));let w,dur;
+      if(twin){w=twin.w;dur=twin.dur}else{dur=Math.max(.07,len/speed);w=st.t;st.t+=dur+(opt.gap==null?.03:opt.gap)}
+      seen.push({x:a.x,y:a.y,len,w,dur});q.setAttribute('pathLength','1');q.classList.add('st');q.style.setProperty('--w',w.toFixed(2)+'s');q.style.setProperty('--d',dur.toFixed(2)+'s')});p.remove()});return node};
+
+  // =====================================================================
+  // THE DRAWING. Replace this block. Work from a real photograph of the object: note its corners and proportions, then draw edge by edge.
+  // Here: a closed book lying on a desk. a near left, b near right, c far right, d far left; th is its thickness.
+  // =====================================================================
+  {const g=grp($('.book'),330,300,1.7,-3),st={t:0,speed:900},put=(n,o)=>{g.appendChild(n);return strokes(n,st,o)};
+   const a=[-74,-24],b=[38,-10],c=[72,-46],d=[-40,-60],th=18,dn=p=>[p[0],p[1]+th];
+   // the desk: one hand() per stroke. hand() follows ONE continuous path; several M pieces in one call are joined into a scribble.
+   ['M-92,6 h34','M-26,12 h60','M52,2 h36'].forEach(d=>put(hand(d,1.1,{stroke:'oklch(60% .015 60)',amp:.5,over:0,second:false})));
+   put(blank([a,dn(a),dn(b),dn(c),c,d]));
+   [[d,a,1.7],[a,b,1.9],[b,c,1.7],[c,d,1.5]].forEach(([p,q,w],i)=>put(hand(bowed(p,q,i%2?-1.4:1.6),w,{amp:1,over:3}),{gap:.04}));   // the cover
+   put(hand(seg(a,dn(a)),1.6,{amp:.3,over:1}));put(hand(seg(b,dn(b)),1.5,{amp:.3,over:1}));put(hand(seg(c,dn(c)),1.4,{amp:.3,over:1}));
+   put(hand(bowed(dn(a),dn(b),1.2),2,{amp:.9,over:2}));put(hand(bowed(dn(b),dn(c),-1),1.8,{amp:.8,over:2}));
+   for(let k=1;k<=3;k++){const u=k/4;put(hand(seg(lerp(b,dn(b),u),lerp(c,dn(c),u)),.7,{stroke:'oklch(60% .014 60)',amp:.3,over:0}),{speed:2400,gap:0})}   // the edges of the pages
+   put(shade([b,dn(b),dn(c),c],21),{speed:2400,gap:0});
+   // one touch of colour, used as a rule (here: a strip of marker under the book), never as decoration
+   {const h=hand(`M${a[0]-4},${a[1]+th+7} Q${-10},${th+2} ${b[0]+6},${b[1]+th+7}`,6,{stroke:'#ee8fbc',amp:1.4,over:0,second:false,r:.6});h.classList.add('mult');put(h,{speed:260})}}
+
+  // =====================================================================
+  // THE CLOCK. Everything on screen is worked out from one number, the time in seconds. So any moment can be frozen and looked at,
+  // a film can be made frame by frame, and the same drawing can be driven by time, by scrolling or by a click.
+  // =====================================================================
+  const cl=k=>Math.max(0,Math.min(1,k)),num=(e,k,d)=>{const v=parseFloat(e.style.getPropertyValue(k));return isNaN(v)?d:v};
+  // every stroke, patch and written word of a group, with its start and length inside the group rescaled to 0..1
+  const items=sel=>{const its=[...$(sel).querySelectorAll('.st,.fl,.wipe,.hw')].map(e=>{const c=e.classList,k=c.contains('st')?'st':c.contains('wipe')?'wipe':c.contains('hw')?'hw':'fl';
+      return {el:e,k,w:num(e,'--w',0),d:k==='fl'?.1:num(e,'--d',.6),p:-1}});
+    const t0=Math.min(...its.map(i=>i.w)),t1=Math.max(...its.map(i=>i.w+i.d));its.forEach(i=>{i.w=(i.w-t0)/(t1-t0);i.d=Math.max(.004,i.d/(t1-t0))});return its};
+  const put=(it,q)=>{const p=q<=it.w?0:q>=it.w+it.d?1:(q-it.w)/it.d;if(p===it.p)return;it.p=p;const s=it.el.style;
+    if(it.k==='st'){s.opacity=p>0?1:0;s.strokeDashoffset=(1-p).toFixed(3)}
+    else if(it.k==='fl')s.opacity=p.toFixed(2);
+    else if(it.k==='wipe'){s.opacity=p>0?1:0;s.clipPath=p>=1?'none':`inset(-4px ${((1-p)*100).toFixed(1)}% -4px -4px)`}
+    else{s.opacity=p>0?1:0;s.clipPath=p>=1?'inset(-12px -8px)':`inset(-12px ${((1-p)*100).toFixed(1)}% -12px -6px)`}};
+  // the running order: one thing at a time. draw(group, seconds) draws a group; rest(seconds) holds.
+  const cues=[];let t=.3;
+  const draw=(sel,D)=>{cues.push({items:items(sel),T:t,D});t+=D},rest=d=>{t+=d};
+  draw('.book',1.6);rest(.2);draw('.note',.5);
+  const END=t;
+  let S=0,raf=0,playing=false,last=0,frozen=false;
+  const frame=s=>{S=s;cues.forEach(c=>{const q=(s-c.T)/c.D;c.items.forEach(it=>put(it,q))})};
+  const stop=()=>{cancelAnimationFrame(raf);playing=false};
+  const play=()=>{stop();S=0;playing=true;last=0;const tick=now=>{if(last)S+=Math.min(.05,(now-last)/1000);last=now;if(S>=END){frame(END);playing=false;return}frame(S);raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)};
+  // the hook for checking and filming: document.querySelector('.stage')._t(seconds)
+  host._t=s=>{stop();frozen=true;frame(Math.max(0,Math.min(s,END)));return {t:+S.toFixed(2),end:+END.toFixed(2)}};
+  const qt=QS.get('t');
+  if(qt!=null){frozen=true;frame(qt==='end'?END:Math.max(0,Math.min(+qt||0,END)));return}
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){frozen=true;frame(END);return}
+  frame(0);
+  host.addEventListener('click',()=>{if(frozen)return;if(playing){stop();frame(END)}else play()});
+  new IntersectionObserver((es,o)=>{if(es.some(e=>e.isIntersecting)){o.disconnect();setTimeout(play,300)}},{threshold:.5}).observe(host);
+}
+mount(document.querySelector('.stage'));
+</script>
+</body>
+</html>

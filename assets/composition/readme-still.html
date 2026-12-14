@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One cup, every layer left showing</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<script src="../rough.js"></script>
+<script src="../kit.js"></script>
+<script src="teacup.js"></script>
+<style>
+/* THE STILL for the top of the README: one large teacup with every layer left showing, and the photograph it was drawn from beside it.
+   The computer's points and its perfect line stay visible in blue under the hand's line in ink, so the difference between the two can be seen.
+   No animation code. Colour rule: ink is the hand; blue is what the computer holds; amber is the tea, the one touch of colour. */
+:root{--paper:oklch(98.2% .007 85);--ink:oklch(24% .012 60);--grey:oklch(60% .018 60);--blue:oklch(62% .115 240);--tea:oklch(70% .135 72)}
+html,body{margin:0;background:var(--paper)}
+.stage{width:min(100%,1280px);margin:0 auto}
+.sc{display:block;width:100%;height:100%;user-select:none}
+.hw{font-family:"Gaegu",cursive;fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round}
+.hw.blue{fill:var(--blue)}
+</style>
+</head>
+<body>
+<div class="stage"></div>
+<script>
+const NS='http://www.w3.org/2000/svg';
+// two arrangements, not a crop. photo and cup are x, y, scale; each label is
+// [the words, where they stand, text anchor, the spot on the cup it names (in the cup's own units), where its line leaves the words, colour]
+const LAYOUTS={
+  wide:{vb:[1320,590],photo:[196,330,1.22],cup:[770,452,2.7],pen:{wf:.54,af:.58,cw:.95,dot:1.6},size:29,cap:56,capSize:28,
+    labels:[["the computer's line",[584,206],'end',[-31,-75],[8,10],'blue'],['a point: x −75, y −4',[500,566],'end',[-75,-4],[-34,-30],'blue'],
+            ["the hand's line",[1036,262],'start',[69,-50],[-4,10]],['shade',[1048,546],'start',[47,6],[-8,-22]],['one colour',[930,176],'start',[14,-60],[2,12]]]},
+  narrow:{vb:[400,590],photo:[104,112,.78],cup:[196,432,1.9],pen:{wf:.66,af:.7,cw:1.1,dot:2},size:22,cap:38,capSize:21,
+    labels:[['one colour',[26,232],'start',[-14,-61],[92,8]],['a point',[12,362],'start',[-75,-4],[30,10],'blue'],["the computer's line",[12,566],'start',[-48,19],[62,-24],'blue'],
+            ["the hand's line",[390,226],'end',[68,-52],[-30,10]],['shade',[390,566],'end',[46,7],[-34,-22]]]}
+};
+function build(host,narrow){
+  const L=narrow?LAYOUTS.narrow:LAYOUTS.wide;
+  host.innerHTML=`<svg class="sc" viewBox="0 0 ${L.vb[0]} ${L.vb[1]}" role="img" aria-label="A teacup drawn in code. The computer's points and its perfect line show in blue under the looser line of the hand in ink. Labels name a point, the computer's line, the hand's line, the shading and the one colour. The photograph it was drawn from is beside it."></svg>`;
+  const svg=host.firstChild,css=k=>getComputedStyle(svg).getPropertyValue(k).trim();
+  const K=sketchKit(svg,{ink:css('--ink'),paper:css('--paper'),seed:63}),o={blue:css('--blue'),grey:css('--grey'),tea:css('--tea')};
+  const text=(x,y,str,size,p={})=>{const t=document.createElementNS(NS,'text');t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('font-size',size);t.setAttribute('text-anchor',p.anchor||'middle');t.setAttribute('class','hw'+(p.cls?' '+p.cls:''));if(p.rot)t.setAttribute('transform',`rotate(${p.rot} ${x} ${y})`);t.textContent=str;svg.appendChild(t)};
+  const [px,py,ps]=L.photo,[cx,cy,cs]=L.cup;
+  TEACUP.photo(K,svg,px,py,ps,-6,o);text(px,py+L.cap,'a photograph',L.capSize,{rot:-4});
+  TEACUP.cup(K,svg,cx,cy,cs,0,'layers',{...o,...L.pen,big:1});
+  // each label is joined by a short line to the thing it names
+  L.labels.forEach(([str,[tx,ty],anchor,[ux,uy],[dx,dy],cls])=>{const q=[cx+ux*cs,cy+uy*cs],p=[tx+dx,ty+dy];
+    svg.appendChild(K.hand(K.bowed(p,[q[0]+(p[0]-q[0])*.07,q[1]+(p[1]-q[1])*.07],5),1.1,{stroke:o.grey,amp:.7,over:0,second:false}));
+    text(tx,ty,str,L.size,{anchor,cls})});
+}
+const host=document.querySelector('.stage');let mode=null;
+const fit=()=>{const w=host.clientWidth,narrow=w<640,vb=(narrow?LAYOUTS.narrow:LAYOUTS.wide).vb;host.style.height=(w*vb[1]/vb[0]).toFixed(1)+'px';if(narrow!==mode){mode=narrow;build(host,narrow)}};
+(document.fonts&&document.fonts.load?document.fonts.load('24px Gaegu').catch(()=>{}):Promise.resolve()).then(()=>{new ResizeObserver(fit).observe(host);fit()});
+// the skill's checking scripts look for this hook; a still has only one moment
+host._t=()=>({t:0,end:0});
+</script>
+</body>
+</html>

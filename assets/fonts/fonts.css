@@ -1,0 +1,13 @@
+/* Handwriting fonts bundled with the hand-drawn-sketch skill: Latin letters only, the subsets that Google Fonts serves.
+   Each is under the SIL Open Font License 1.1; the licence texts are in licences/.
+   Copy this file, the .woff2 files it names and the licences folder next to a new piece, and load it with <link rel="stylesheet" href="fonts/fonts.css">.
+   Show the user the fonts side by side and let them choose. */
+
+/* Gaegu: a round, soft marker. Friendly; reads well small. */
+@font-face{font-family:"Gaegu";font-style:normal;font-weight:400;font-display:swap;src:url("gaegu-400-latin.woff2") format("woff2")}
+
+/* Reenie Beanie: a scratchy ballpoint, the loosest. Needs a larger size than the others (about 1.2 times) to read. */
+@font-face{font-family:"Reenie Beanie";font-style:normal;font-weight:400;font-display:swap;src:url("reenie-beanie-400-latin.woff2") format("woff2")}
+
+/* Caveat: a quick, slanted pen, in one weight (600). Used in the French pastry still. */
+@font-face{font-family:"Caveat";font-style:normal;font-weight:600;font-display:swap;src:url("caveat-600-latin.woff2") format("woff2")}

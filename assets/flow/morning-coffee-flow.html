@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morning coffee flow</title>
+<script src="../rough.js"></script>
+<style>@font-face{font-family:"Caveat";font-weight:600;src:url("../fonts/caveat-600-latin.woff2") format("woff2")}</style>
+<style>
+/* A morning coffee flow, drawn in one pen: beans, grinder, kettle, pour-over, cup, joined by one dotted path.
+   A second animated example for the hand-drawn-sketch skill, with the parts the teacup piece does not use: one unbroken path with a time written at each end,
+   one sentence that grows above the drawings, a little scenery (the window), and on a narrow screen a view that moves along the strip.
+   It carries its own copy of the pen and the clock and needs only ../rough.js and ../fonts beside it.
+   The drawings, colours, handwriting and words are this piece's own.
+   COLOUR RULE: brown means coffee, blue means water (steam is always blue). The line of words is plain: no marker under it.
+   ?t=<seconds> or ?at=open|beans|grind|kettle|pour|end freezes one moment. */
+:root{
+  --paper:oklch(97.4% .013 82);--ink:oklch(27% .028 48);--soft:oklch(50% .025 55);
+  --hand:"Caveat","Bradley Hand","Segoe Print",cursive}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink)}
+.band{background:var(--paper);overflow:hidden;height:auto;display:flex;flex-direction:column}
+/* the whole flow in view is 1640 by 440 */
+.stage{flex:none;height:calc(var(--jw,100vw)*.2683 + 4px)}
+.sent{flex:none;margin:0;padding:16px 4.2% 0;font-family:var(--hand);font-weight:600;font-size:min(40px,calc(var(--jw,100vw)*.0345));line-height:1.2;color:var(--ink);min-height:1.5em;white-space:nowrap}
+.sent{position:relative;z-index:0}
+.sent svg.mk{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;z-index:-1;pointer-events:none}
+.sent svg.mk path{fill:none;stroke:var(--gc);stroke-linecap:round;stroke-linejoin:round}
+.g-c{--gc:oklch(80% .095 66)}.g-w{--gc:oklch(85% .065 228)}
+.band.ph{height:auto}
+/* every phone view is framed to 660 by 416 */
+.band.ph .stage{flex:none;height:calc(var(--jw,100vw)*.6303 + 8px)}
+.band.ph .sent{white-space:normal;font-size:26px;padding:12px 16px 0}
+.sc{display:block;width:100%;height:100%;user-select:none;-webkit-user-select:none}
+.sc text{user-select:none;-webkit-user-select:none}
+/* a pen stroke: drawn from its start to its end; --w is when, --d is how long */
+.st{stroke-dasharray:1 2;stroke-dashoffset:1;opacity:0}
+.fl,.wipe{opacity:0}
+/* handwriting. A thin edge of paper round the letters keeps a line behind a word from cutting through it. */
+.hw{font-family:var(--hand);font-weight:600;paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round;opacity:0}
+.tm{font-size:38px;fill:var(--ink)}
+.lb{font-size:19px;fill:oklch(36% .028 48);stroke-width:2px}
+/* the window is further away: the same pen, held lighter */
+.far{opacity:.58}
+.dash{fill:none;stroke:var(--ink);stroke-linecap:round;opacity:0}
+.dash.on{opacity:1}
+.mult{mix-blend-mode:multiply}
+.sent .w{display:inline-block;white-space:nowrap}
+.sent .gh{position:absolute;white-space:nowrap;pointer-events:none}
+.sent svg.mk path{stroke-dasharray:1 2}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.band{cursor:default;-webkit-tap-highlight-color:transparent}
+</style>
+</head>
+<body>
+<main><div class="band"><p class="sr">Beans, ground fresh, hot water, a slow pour and the first cup.</p><p class="sent" aria-hidden="true"></p><div class="stage"></div></div></main>
+<script>
+const NS='http://www.w3.org/2000/svg',SW=1640,SH=700,MG=280;
+// The path, as one line. Each named piece ends under the drawing its name says.
+const TRAIL=[['start','M132,532'],['beans','C190,540 262,540 340,528'],
+  ['grind','C392,520 398,470 440,456 C500,442 570,456 644,448'],
+  ['kettle','C700,444 694,536 752,540 C812,544 892,538 952,530'],
+  ['pour','C1020,522 1034,474 1088,466 C1150,458 1232,470 1296,464'],
+  ['cup','C1352,460 1346,556 1404,560 C1446,562 1486,556 1524,552']];
+// The words at each step: [word or phrase, colour key, the mark that follows it]. c is coffee (brown), w is water (blue). Each step only adds at the end.
+const SENT=[null,[['Beans','']],
+  [['Beans','',','],['ground fresh']],
+  [['Beans','',','],['ground fresh','',','],['hot water']],
+  [['Beans','',','],['ground fresh','',','],['hot water','',','],['a\u00a0slow pour']],
+  [['Beans','',','],['ground fresh','',','],['hot water','',','],['a\u00a0slow pour'],['and'],['the first cup','','.']]];
+const DTRAIL=TRAIL.map(t=>t[1]).join(' ');
+const rnd=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+// The part of the drawing in view at each named moment: [wide rectangle, narrow rectangle].
+// On a wide screen the whole flow is in view from the start. On a narrow screen there are three views of one shape, two drawings in each.
+const WIDE=[0,146,SW,440],VIEWS={open:[WIDE,[28,160,660,416]],kettle:[WIDE,[700,160,660,416]],cup:[WIDE,[1000,160,660,416]]};
+const QS=new URLSearchParams(location.search);
+function mount(host){
+  host.innerHTML=`<svg class="sc" role="img" aria-label="A morning coffee routine drawn in pen, left to right along a dotted path: a bag of coffee beans by a window at sunrise, a hand grinder, a gooseneck kettle, a pour-over dripper on a glass server, and a cup of coffee on a saucer. It starts at 6:30 and ends at 6:45.">
+  <path class="rev" d="${DTRAIL}" fill="none" stroke="none"/>
+  <g class="far"><g class="win" transform="translate(52,172)"></g></g>
+  <g class="tr"></g>
+  <g class="t0"><text class="hw tm" x="34" y="545" style="--w:0s;--d:.4s">6:30</text></g>
+  <g class="s1"></g><g class="s2"></g><g class="s3"></g><g class="s4"></g><g class="s5"></g>
+  <g class="t9"><text class="hw tm" x="1540" y="564" style="--w:0s;--d:.4s">6:45</text></g></svg>`;
+  const svg=host.firstChild,$=q=>svg.querySelector(q),rc=rough.svg(svg),css=n=>getComputedStyle(svg).getPropertyValue(n).trim(),ink=css('--ink'),paper=css('--paper');
+  const el=n=>document.createElementNS(NS,n),grp=(parent,tx,ty,s,rot)=>{const g=el('g');g.setAttribute('transform',`translate(${tx},${ty}) rotate(${rot||0}) scale(${s||1})`);parent.appendChild(g);return g};
+  // lengths along the path at each named point
+  const rev=$('.rev'),tmp=el('path');svg.appendChild(tmp);
+  const L={};let acc='';TRAIL.forEach(([n,d])=>{acc+=' '+d;tmp.setAttribute('d',acc);L[n]=tmp.getTotalLength()});tmp.remove();
+  const LT=rev.getTotalLength();
+
+  // ---- drawing with the pen. Every stroke becomes its own path with a start time and a duration.
+  const strokes=(node,st,opt={})=>{const speed=opt.speed||st.speed;[...node.querySelectorAll('path')].forEach(p=>{
+    if(p.classList.contains('wipe')){const d=opt.wipe||.7;p.style.setProperty('--w',st.t.toFixed(2)+'s');p.style.setProperty('--d',d+'s');st.t+=d*.8;return}
+    if(p.getAttribute('stroke')==='none'){p.classList.add('fl');p.style.setProperty('--w',st.t.toFixed(2)+'s');return}
+    const seen=[];p.getAttribute('d').split(/(?=M)/).filter(d=>d.trim()).forEach(d=>{const q=p.cloneNode();q.setAttribute('d',d);p.before(q);const len=q.getTotalLength(),a=q.getPointAtLength(0);
+      const twin=seen.find(s=>Math.hypot(s.x-a.x,s.y-a.y)<9&&Math.abs(s.len-len)<Math.max(8,len*.2));let w,dur;
+      if(twin){w=twin.w;dur=twin.dur}else{dur=Math.max(.07,len/speed);w=st.t;st.t+=dur+(opt.gap==null?.03:opt.gap)}
+      seen.push({x:a.x,y:a.y,len,w,dur});q.setAttribute('pathLength','1');q.classList.add('st');q.style.setProperty('--w',w.toFixed(2)+'s');q.style.setProperty('--d',dur.toFixed(2)+'s')});p.remove()});return node};
+  const fitTime=(g,end)=>{const els=[...g.querySelectorAll('.st,.wipe,.fl')],num=(e,k)=>parseFloat(e.style.getPropertyValue(k))||0;if(!els.length)return;
+    const t0=Math.min(...els.map(e=>num(e,'--w'))),t1=Math.max(...els.map(e=>num(e,'--w')+num(e,'--d'))),f=(end-t0)/(t1-t0);
+    els.forEach(e=>{e.style.setProperty('--w',(t0+(num(e,'--w')-t0)*f).toFixed(3)+'s');if(e.style.getPropertyValue('--d'))e.style.setProperty('--d',Math.max(.03,num(e,'--d')*f).toFixed(3)+'s')})};
+  const pen={stroke:ink,strokeWidth:2.3,roughness:1.05,bowing:1.2};
+  const O=(...a)=>Object.assign({},...a);
+  const BROWN='oklch(52% .095 58)',BLUE='oklch(62% .09 235)',GREY='oklch(62% .02 60)',SOFT='oklch(52% .022 55)';
+  // A line as a hand draws it: it wanders a little to either side, starts and ends a touch past the path,
+  // and (for the heavier lines) a second, shorter pass rides over the first.
+  const probe=el('path');probe.setAttribute('fill','none');probe.setAttribute('stroke','none');svg.appendChild(probe);const hr=rnd(31);
+  const hand=(d,w,o={})=>{probe.setAttribute('d',d);const Lh=probe.getTotalLength(),n=Math.max(3,Math.round(Lh/(o.step||15))),amp=o.amp==null?1.3:o.amp,over=o.over==null?3:o.over,g=el('g');
+    const pass=(a,from,to)=>{const p1=hr()*6.28,p2=hr()*6.28,pts=[];for(let i=0;i<=n;i++){const t=from+(to-from)*i/n,l=t*Lh,p=probe.getPointAtLength(l),q=probe.getPointAtLength(Math.min(Lh,l+1)),b=probe.getPointAtLength(Math.max(0,l-1)),tx=(q.x-b.x)||1,ty=q.y-b.y,m=Math.hypot(tx,ty)||1,k=a*(Math.sin(t*5.3+p1)*.6+Math.sin(t*12.1+p2)*.4),e=i===0?-over*(from===0?1:0):i===n?over*(to===1?1:0):0;
+        pts.push([p.x-ty/m*k+tx/m*e,p.y+tx/m*k+ty/m*e])}return pts};
+    g.appendChild(rc.curve(pass(amp,0,1),{stroke:o.stroke||ink,strokeWidth:w,roughness:o.r==null?.35:o.r,seed:Math.round(hr()*9999)+1,disableMultiStroke:true}));
+    if(o.second!==false&&w>1.3)g.appendChild(rc.curve(pass(amp*1.25,.1+hr()*.08,.9-hr()*.08),{stroke:o.stroke||ink,strokeWidth:w*.75,roughness:o.r==null?.35:o.r,seed:Math.round(hr()*9999)+1,disableMultiStroke:true}));
+    return g};
+  // Straight edges, one pen line each, doubled, each running a little past its corner. The paper is laid first.
+  const edges=(pts,seed,o={})=>{const g=el('g'),ov=o.over==null?3.5:o.over;g.appendChild(rc.polygon(pts,{stroke:'none',fill:paper,fillStyle:'solid',roughness:0,seed}));
+    for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],d=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/d,uy=(b[1]-a[1])/d,e1=ov*(.3+((seed*7+i*13)%10)/10),e2=ov*(.3+((seed*3+i*17)%10)/10);
+      g.appendChild(rc.line(a[0]-ux*e1,a[1]-uy*e1,b[0]+ux*e2,b[1]+uy*e2,O(pen,{seed:seed*10+i,strokeWidth:o.w||2.5,roughness:o.r||.95,bowing:o.b||1})))}return g};
+  const lerp=(p,q,k)=>[p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k],pt=p=>p[0].toFixed(1)+','+p[1].toFixed(1),seg=(p,q)=>`M${pt(p)} L${pt(q)}`;
+  const bowed=(a,b,k)=>{const dx=b[0]-a[0],dy=b[1]-a[1],m=Math.hypot(dx,dy)||1;return `M${pt(a)} Q${((a[0]+b[0])/2-dy/m*k).toFixed(1)},${((a[1]+b[1])/2+dx/m*k).toFixed(1)} ${pt(b)}`};
+  // a whole ellipse as one stroke that starts at its left end, and its front half only
+  const ell=(cx,cy,rx,ry)=>`M${cx-rx},${cy} a${rx},${ry} 0 1,1 ${2*rx},0 a${rx},${ry} 0 1,1 ${-2*rx},0`;
+  const front=(cx,cy,rx,ry)=>`M${cx-rx},${cy} a${rx},${ry} 0 0,0 ${2*rx},0`;
+  const blank=(d,seed)=>rc.path(d,{stroke:'none',fill:paper,fillStyle:'solid',roughness:0,seed});
+  const blankP=(pts,seed)=>rc.polygon(pts,{stroke:'none',fill:paper,fillStyle:'solid',roughness:0,seed});
+  const hatch=(pts,seed,gap,col)=>rc.polygon(pts,{seed,stroke:'none',fill:col||SOFT,fillStyle:'hachure',hachureGap:gap||4.5,fillWeight:.8,hachureAngle:-58,roughness:1.3});
+  // the scribble of colour: a zigzag fill, revealed with a wipe
+  const scribble=(d,col,seed,up,gap)=>{const n=rc.path(d,{seed,stroke:'none',fill:col,fillStyle:'zigzag',hachureGap:gap||2.3,fillWeight:1.6,hachureAngle:-42,roughness:1.5});n.firstChild.classList.add('wipe');if(up)n.firstChild.classList.add('up');return n};
+  const many=(d,w,o)=>{const g=el('g');d.split(/(?=M)/).filter(x=>x.trim()).forEach(x=>g.appendChild(hand(x,w,o)));return g};
+  const ground=d=>many(d,1.2,{stroke:GREY,amp:.6,over:0,second:false});
+  const word=(g,tx,m,w)=>{const t=el('text');t.setAttribute('class','hw lb');t.setAttribute('transform',m);t.textContent=tx;t.style.setProperty('--w',w+'s');t.style.setProperty('--d','.35s');g.appendChild(t)};
+
+  // ---- the window, behind the beans: morning. Frame, two bars, the sun coming up over a low hill, the sill.
+  {const g=$('.win'),st={t:0,speed:1500},add=(n,o)=>{g.appendChild(n);return strokes(n,st,o)};
+   add(edges([[0,112],[0,0],[236,0],[236,112],[0,112]],21,{w:2.5}));
+   add(hand('M118,2 L117,110',1.5,{amp:.9,over:0,second:false}));add(hand('M2,54 L234,56',1.5,{amp:.9,over:0,second:false}));
+   add(hand('M4,98 C40,84 78,86 118,94 C158,100 196,90 232,96',1.4,{amp:.8,over:0,second:false}));
+   add(hand('M152,94 A24,24 0 0 1 200,94',2,{amp:.5,over:1,step:7}));
+   add(many('M176,64 L176,56 M156,72 L150,65 M196,72 L202,65 M145,86 L136,84 M207,86 L216,84',1.3,{amp:.2,over:0,step:5,second:false}),{gap:.01});
+   add(hand('M-18,121 L256,116',2.6,{amp:2,over:5}));add(hand('M-8,127 L232,128',1.2,{amp:1.2,over:2,second:false}))}
+
+  // ---- LOOSENESS, built in on purpose after a first round that read as tidy. No shape is mirrored, some are left open, the main outlines wander more,
+  //      one edge of each drawing is restated, round things are loops drawn by hand that miss their own start, hatching is uneven, and there is less inner detail.
+  // a round thing drawn by hand: it goes a tenth past its start and misses it by a few units
+  const loop=(cx,cy,rx,ry,sd,o={})=>{const r=rnd(sd),a0=(o.a0==null?Math.PI*1.05:o.a0)+(r()-.5)*.5,n=22,ex=o.ex==null?.1:o.ex,dr=(o.miss==null?.09:o.miss)*(r()<.5?-1:1),sq=1+(r()-.5)*.12,ro=o.rot||0,co=Math.cos(ro),si=Math.sin(ro);let d='';
+    for(let i=0;i<=n;i++){const t=i/n,an=a0+t*Math.PI*2*(1+ex),k=1+dr*t+Math.sin(an*2+sd)*.03,x=Math.cos(an)*rx*k*sq,y=Math.sin(an)*ry*k/sq;d+=(i?' L':'M')+(cx+x*co-y*si).toFixed(1)+','+(cy+x*si+y*co).toFixed(1)}return d};
+  // hatching between two edges: the gaps differ, some lines stop short, a few run past
+  const hat=(p0,p1,q0,q1,n,sd,col)=>{const r=rnd(sd),g=el('g');let t=.05+r()*.05;for(let i=0;i<n&&t<.96;i++){const a=lerp(p0,p1,t),b=lerp(q0,q1,Math.max(0,t-.3+(r()-.5)*.1)),s=r()<.3?.12+r()*.3:-.08*r(),e=r()<.3?.55+r()*.3:1+r()*.14;
+      g.appendChild(hand(seg(lerp(a,b,s),lerp(a,b,e)),.8,{stroke:col||SOFT,amp:.5,over:0,step:12,second:false}));t+=(1/n)*(.5+r()*1.05)}return g};
+  // the main outline: more wander, longer overshoot
+  const M=(w,o)=>[w,Object.assign({amp:2.1,over:5},o||{})];
+  const cut=(p,q,s,e)=>seg(lerp(p,q,s),lerp(p,q,1-e));
+
+  // ---- 1 the beans: a paper stand-up bag with its top folded over, and beans spilled at its foot.
+  //      From a photograph: about 1 wide to 1.6 tall, a narrow side face on the right, the top fifth folded flat.
+  {const g=grp($('.s1'),212,494,1.15,-3),st={t:0,speed:1000},add=(n,o)=>{g.appendChild(n);return strokes(n,st,o)};
+   const a=[-48,1],b=[39,-7],c=[33,-121],d=[-43,-124],e=[59,-19],f=[50,-134],d2=[-36,-144],f2=[47,-149],at=(u,v)=>lerp(lerp(d,a,v),lerp(c,b,v),u);
+   add(ground('M-86,7 l28,-2 M-20,9 l46,3 M98,10 l36,-3'),{gap:.03});
+   add(blankP([a,b,e,f,f2,d2,d],101));
+   add(hand(bowed(d,a,2.4),...M(1.9)),{gap:.04});add(hand(bowed(a,b,-2.6),...M(2.3,{over:7})),{gap:.04});
+   add(hand(cut(b,c,0,.07),...M(1.5,{amp:1.6})),{gap:.04});add(hand(bowed(b,e,-1),...M(1.6,{amp:1.2,over:3})),{gap:.04});add(hand(bowed(e,f,-2.2),...M(1.7)),{gap:.04});
+   add(hand(bowed(d2,d,1.2),...M(1.6,{amp:1.2})),{gap:.04});add(hand(bowed(d2,f2,-2),...M(1.8,{over:7})),{gap:.04});
+   // the top right corner is left open
+   add(hand(cut(f2,f,0,.5),1.4,{amp:.6,over:2}));
+   add(hand(cut(d,c,.02,.12),1.1,{amp:1.3,over:0,second:false}));
+   // the left edge, gone over again
+   add(hand('M-42,-104 Q-41,-66 -44,-30',1,{amp:1.5,over:0,second:false}));
+   add(hat(b,c,e,f,7,104),{speed:2400,gap:0});
+   // the label: three sides only
+   {const q=[at(.82,.35),at(.16,.37),at(.18,.65),at(.8,.63)];for(let i=0;i<3;i++)add(hand(seg(q[i],q[i+1]),1.05,{amp:.8,over:2.5,second:false}),{gap:.01})}
+   const bean=(cx,cy,r,an)=>{const co=Math.cos(an),si=Math.sin(an),P=(x,y)=>(cx+x*co-y*si).toFixed(1)+','+(cy+x*si+y*co).toFixed(1),dg=(an*180/Math.PI).toFixed(0),ry=(r*.64).toFixed(1);
+     return [`M${P(-r,0)} A${r},${ry} ${dg} 1,1 ${P(r,0)} A${r},${ry} ${dg} 1,1 ${P(-r,0)}`,`M${P(-r*.78,.6)} Q${P(-r*.3,-r*.34)} ${P(0,0)} T${P(r*.78,-.6)}`]};
+   const BE=[[63,2,9.5,.3],[81,-6,8.5,-.5],[99,4,9,.15],[77,11,8,1],[114,-3,9,.9],[129,9,8,-.4],[-70,10,8.5,.6]];
+   BE.forEach((q,i)=>{add(blank(bean(...q)[0]+' Z',110+i));add(hand(loop(q[0],q[1],q[2],q[2]*.64,160+i,{rot:q[3],ex:.12}),1.3,{amp:.4,over:0,step:5,second:false}),{gap:.01})});
+   BE.forEach((q,i)=>add(scribble(bean(...q)[0]+' Z',BROWN,130+i,false,2),{wipe:.07}));
+   BE.forEach((q,i)=>{if(i%3!==1)add(hand(bean(...q)[1],1.1,{amp:.3,over:1,step:5,second:false}),{gap:0})});
+   fitTime($('.s1'),2);word(g,'coffee','matrix(.998,-.07,-.03,1,-28,-53)',1.5)}
+
+  // ---- 2 the grinder: a wooden box mill with a drawer, a metal bowl on top and a crank with a knob.
+  //      From a photograph: box a little wider than tall, boards overhanging top and bottom, bowl two thirds of the box's width, crank rising to the right.
+  {const g=grp($('.s2'),524,412,1.25,2),st={t:0,speed:1000},add=(n,o)=>{g.appendChild(n);return strokes(n,st,o)};
+   const a=[-57,-9],b=[23,-1],c=[63,-23],a1=[-54,-78],b1=[25,-67],c1=[61,-90],A0=[-65,-8],B0=[25,2],C0=[71,-21],dn=(p,k)=>[p[0],p[1]+k];
+   const S0=[-62,-78],S1=[27,-67],S2=[70,-90],T0=[-64,-86],T1=[26,-74],T2=[72,-96],T3=[-15,-106],F=(u,v)=>lerp(lerp(a1,a,v),lerp(b1,b,v),u);
+   add(ground('M-98,5 l30,2 M-28,15 l48,-2 M54,5 l42,3'),{gap:.03});
+   add(blankP([dn(A0,9),dn(B0,8),dn(C0,7),T2,T3,T0],201));
+   add(hand(bowed(dn(A0,9),dn(B0,8),-2),...M(2.2,{over:7})),{gap:.04});add(hand(bowed(dn(B0,8),dn(C0,7),1.6),...M(1.9)),{gap:.04});
+   add(hand(cut(A0,B0,.03,.1),1.4,{amp:1.4,over:0}),{gap:.04});
+   [[A0,9,1.6],[B0,8,1.7],[C0,7,1.4]].forEach(([p,k,w])=>add(hand(seg(p,dn(p,k)),w,{amp:.4,over:2})));
+   add(hand(bowed(a1,a,1.8),...M(1.9,{over:3})),{gap:.04});add(hand(bowed(b1,b,-1.6),...M(2,{over:3})),{gap:.04});add(hand(cut(c1,c,0,.06),...M(1.6,{amp:1.5,over:2})),{gap:.04});
+   // the front corner, gone over again
+   add(hand('M27,-56 Q28,-36 26,-14',1,{amp:1.2,over:0,second:false}));
+   add(hand(bowed(S0,S1,1.4),1.5,{amp:1.5,over:4}),{gap:.04});add(hand(cut(S1,S2,0,.12),1.4,{amp:1.2,over:3}),{gap:.04});
+   add(hand(bowed(T0,T1,-2),...M(2,{over:7})),{gap:.04});add(hand(bowed(T1,T2,1.5),...M(1.8)),{gap:.04});add(hand(bowed(T2,T3,-1.4),...M(1.4,{amp:1.6})),{gap:.04});add(hand(cut(T3,T0,0,.14),1.4,{amp:1.6,over:3}),{gap:.04});
+   [[T0,S0],[T1,S1],[T2,S2]].forEach(([p,q])=>add(hand(seg(p,q),1.5,{amp:.3,over:1.5})));
+   add(hat(b,b1,c,c1,8,204),{speed:2400,gap:0});
+   // the drawer, not quite closed at its last corner, and its knob
+   {const q=[F(.15,.42),F(.85,.39),F(.83,.85),F(.17,.82)];add(hand(seg(q[0],q[1]),1.2,{amp:.8,over:3,second:false}));add(hand(seg(q[1],q[2]),1.2,{amp:.6,over:2,second:false}));add(hand(seg(q[2],q[3]),1.2,{amp:.8,over:3,second:false}));add(hand(cut(q[3],q[0],0,.2),1.2,{amp:.6,over:1,second:false}));
+    const k=F(.52,.62);add(hand(loop(k[0],k[1],4.8,4.4,211,{ex:.2}),1.3,{amp:.2,over:0,step:4,second:false}))}
+   // the bowl: its two sides are not the same, its rim is one loop
+   add(blank('M-33,-124 C-32,-106 -20,-97 -10,-95 L18,-95 C28,-97 40,-106 41,-124 Z',205));
+   add(hand('M-34,-125 C-34,-107 -23,-97 -9,-94',...M(1.9,{amp:1.2,over:2})));add(hand('M-6,-94 L15,-96',1.5,{amp:.5,over:2}));add(hand('M19,-97 C31,-100 41,-108 42,-121',...M(1.9,{amp:1.2,over:3})));
+   add(blank(ell(4,-124,37,10)+' Z',206));add(hand(loop(4,-124,38,10,212,{ex:.13}),1.8,{amp:.8,over:0,step:8}));
+   add(scribble(ell(4,-123,29,6)+' Z',BROWN,207,false,2),{wipe:.3});
+   // the shaft, the crank arm and its wooden knob, open at the bottom
+   add(hand('M5,-123 L3,-152',2.4,{amp:.5,over:2}));
+   add(hand('M1,-151 L59,-165',2.2,{amp:1,over:4}));add(hand('M14,-150 L50,-159',1,{amp:.8,over:0,second:false}));
+   add(hand('M57,-162 L58,-174',1.9,{amp:.3,over:1}));
+   add(blank('M50,-173 C47,-186 51,-195 57,-195 C63,-195 67,-186 64,-173 Z',208));
+   add(hand('M50,-172 C46,-186 51,-197 58,-196 C65,-195 68,-185 65,-175',1.7,{amp:.7,over:2,step:7}));
+   fitTime($('.s2'),2)}
+
+  // ---- 3 the kettle: a squat body wider at the base, a lid with a knob, a thin swan-neck spout, a handle behind.
+  //      From a photograph: body about as wide as tall, base a third wider than the shoulder, spout leaves low and ends level with the lid, reaching a body-width out.
+  {const g=grp($('.s3'),826,494,1.15,-2),st={t:0,speed:1000},add=(n,o)=>{g.appendChild(n);return strokes(n,st,o)};
+   add(ground('M-30,15 l58,-3 M60,7 l38,3'),{gap:.03});
+   // the body leans: its left side bulges, its base is not level, its right shoulder sits lower
+   add(blank('M-62,-5 C-64,-38 -54,-62 -44,-79 L37,-82 C48,-64 57,-40 57,-8 Q-4,11 -62,-5 Z',302));
+   add(hand('M-44,-80 C-55,-63 -66,-36 -62,-3',...M(2,{over:4})));add(hand('M-64,-6 Q-4,12 60,-10',...M(2.2,{over:6})));add(hand('M57,-7 C58,-40 48,-64 36,-83',...M(1.9,{over:6})));
+   // the right side, gone over again
+   add(hand('M61,-24 C60,-42 55,-56 49,-66',1,{amp:1,over:0,second:false}));
+   // the lid sits off centre and its knob leans
+   add(blank('M-44,-79 C-40,-96 -22,-102 -6,-102 C12,-102 32,-97 39,-82 Q-6,-71 -44,-79 Z',303));
+   add(hand('M-41,-78 Q-6,-70 34,-80',1.3,{amp:1,over:0,second:false}));add(hand('M-45,-79 C-41,-97 -22,-103 -6,-102 C12,-102 31,-97 40,-81',...M(1.8,{amp:1.5,over:4})));
+   add(hand('M-7,-102 L-8,-107',1.6,{amp:.1,over:0,second:false}));add(blank(ell(-9,-112,7,5.5)+' Z',304));add(hand(loop(-9,-112,7.5,5.6,311,{ex:.18}),1.6,{amp:.3,over:0,step:5}));
+   add(hat([29,-74],[35,-10],[43,-70],[55,-13],6,305),{speed:2400,gap:0});
+   // the handle behind: it stops short of the body at the bottom
+   add(hand('M-47,-73 C-88,-93 -112,-60 -100,-30 C-96,-17 -84,-12 -70,-14',...M(1.9,{amp:1.6,over:3})));add(hand('M-52,-60 C-78,-73 -93,-54 -87,-37 C-84,-28 -77,-25 -68,-26',1.5,{amp:1.1,over:2}));
+   // the spout: two lines that do not close at the tip
+   add(blank('M57,-14 C96,-14 86,-64 104,-84 C110,-91 117,-92 123,-88 L128,-96 C119,-106 102,-107 92,-97 C72,-76 76,-38 55,-36 Z',301));
+   add(hand('M53,-13 C96,-11 86,-62 105,-83 C111,-90 119,-92 127,-85',...M(1.8,{amp:1.3,over:3})));add(hand('M52,-39 C76,-38 71,-79 91,-99 C101,-109 118,-108 128,-100',...M(1.6,{amp:1.3,over:3})));
+   // steam is always blue: it is water
+   // (drawn as quick uneven flicks, not even waves: even waves looked tidy beside the loose objects)
+   [['M130,-107 q-10,-6 -3,-17 q8,-9 -2,-22',1.7],['M132,-112 q-5,-5 -1,-10',1.2],['M145,-102 q-7,-9 2,-17 q4,-5 -3,-12',1.5]].forEach(([d,w])=>add(hand(d,w,{stroke:BLUE,amp:1.5,over:2.5,step:8,second:false,r:.9}),{speed:240,gap:.05}));
+   fitTime($('.s3'),2)}
+
+  // ---- 4 the pour-over: a ribbed cone with its paper filter, on a round glass server with coffee in it.
+  //      From a photograph: cone as wide as the server's belly, cone and server each half the height, the filter a finger above the cone's rim.
+  {const g=grp($('.s4'),1192,424,1.25,2),st={t:0,speed:1000},add=(n,o)=>{g.appendChild(n);return strokes(n,st,o)};
+   add(ground('M-94,5 l30,3 M-22,13 l50,-2 M56,8 l38,-3'),{gap:.03});
+   // the server: its handle stops short, its two sides are not the same
+   add(hand('M37,-67 C76,-76 86,-32 61,-20',...M(1.8,{amp:1.4,over:3})));
+   add(blank('M-30,-84 C-34,-70 -58,-56 -58,-28 C-57,-8 -40,1 2,3 C42,2 55,-10 54,-30 C53,-56 31,-68 28,-83 Z',401));
+   add(hand('M-31,-86 C-36,-70 -60,-56 -59,-27 C-58,-7 -40,1 4,4',...M(2.1,{over:4})));add(hand('M-2,3 C42,3 56,-10 54,-30 C53,-56 31,-68 27,-82',...M(2.1,{over:4})));
+   // the left side, gone over again
+   add(hand('M-56,-46 C-60,-34 -59,-22 -54,-13',1,{amp:1,over:0,second:false}));
+   add(scribble('M-57,-35 C-57,-9 -40,0 2,1 C40,0 55,-10 53,-33 Q0,-25 -57,-35 Z',BROWN,402,true,2.4),{wipe:.45});
+   add(hand('M-58,-36 Q0,-24 56,-32',1.2,{amp:.9,over:0,second:false}));
+   add(hand('M0,-72 q-3,5 0,8 q3,-3 0,-8',1,{amp:.1,over:0,step:4,second:false}));
+   // the dripper: its plate (two curves that miss each other), the cone, two ribs, its little handle
+   add(hand('M41,-137 C64,-142 67,-118 39,-109',1.6,{amp:1,over:2}));
+   add(blank('M-44,-88 Q0,-80 44,-88 Q0,-97 -44,-88 Z',403));add(hand('M-47,-87 Q-2,-78 46,-91',...M(1.8,{amp:1,over:3})));add(hand('M42,-92 Q0,-99 -39,-91',1.3,{amp:.8,over:0,second:false}));
+   add(blank('M-13,-92 L-50,-152 L46,-149 L13,-92 Z',404));
+   add(hand('M-51,-153 L-12,-90',...M(2,{amp:1.5,over:4})));add(hand('M47,-150 L14,-94',...M(2,{amp:1.5,over:3})));
+   [['M-28,-147 C-21,-128 -12,-110 -6,-98',1],['M20,-146 C19,-130 14,-112 9,-99',1]].forEach(([d,w])=>add(hand(d,w,{stroke:SOFT,amp:.9,over:0}),{gap:.01}));
+   // the rim is one loop; the paper filter stands above it, open on the right
+   add(blank('M-44,-151 L-41,-163 Q0,-172 41,-163 L44,-151 Q0,-142 -44,-151 Z',405));
+   add(hand(loop(-1,-150,49,9,411,{ex:.12}),1.8,{amp:.8,over:0,step:9}));
+   add(hand('M-43,-152 L-40,-165',1.2,{amp:.3,over:2,second:false}));add(hand('M-41,-164 Q-19,-172 2,-166 Q22,-173 40,-161',1.3,{amp:1.3,over:2,step:8,second:false}));
+   fitTime($('.s4'),2)}
+
+  // ---- 5 the cup: a squat mug with a round handle on its saucer, coffee in it, steam above.
+  //      From a photograph: mug a little wider than tall, saucer nearly twice the mug's width, handle half the mug's height.
+  {const g=grp($('.s5'),1478,504,1.25,-3),st={t:0,speed:1000},add=(n,o)=>{g.appendChild(n);return strokes(n,st,o)};
+   add(ground('M-28,19 l54,-3 M64,11 l42,4'),{gap:.03});
+   add(blank(ell(0,-4,78,15)+' Z',501));add(hand(loop(1,-4,79,15,511,{ex:.14,miss:.07}),2,{amp:1.2,over:0,step:10}));
+   // the handle does not quite meet the cup
+   add(hand('M42,-56 C72,-64 73,-24 41,-18',...M(1.9,{amp:1.4,over:2})));
+   // the cup: its left side stands taller than its right
+   add(blank('M-43,-68 C-44,-36 -36,-13 -22,-8 Q0,-3 22,-8 C34,-12 41,-34 40,-63 Z',502));
+   add(hand('M-44,-70 C-46,-36 -37,-14 -21,-7',...M(2,{over:4})));add(hand('M-26,-8 Q0,-1 19,-8',1.8,{amp:.8,over:3}));add(hand('M23,-10 C36,-15 42,-34 40,-62',...M(2,{over:5})));
+   // the right side, gone over again
+   add(hand('M43,-48 C43,-36 40,-25 35,-18',1,{amp:.8,over:0,second:false}));
+   add(blank(ell(-1,-66,42,10)+' Z',503));add(hand(loop(-1,-66,42.5,10,512,{ex:.13}),1.8,{amp:.8,over:0,step:8}));
+   add(scribble(ell(-1,-64.5,34,6.5)+' Z',BROWN,504,false,2),{wipe:.35});
+   add(hat([20,-54],[20,-12],[37,-56],[31,-18],4,505),{speed:2400,gap:0});
+   // steam is always blue: it is water
+   [['M-17,-85 q-11,-8 -2,-20 q7,-8 -3,-21',1.6],['M2,-90 q-6,-12 4,-22 q7,-9 -4,-27',1.8],['M5,-96 q-4,-6 1,-12',1.1],['M23,-84 q-9,-6 -1,-15 q5,-7 -2,-16',1.4]].forEach(([d,w])=>add(hand(d,w,{stroke:BLUE,amp:1.5,over:2.5,step:8,second:false,r:.9}),{speed:260,gap:.05}));
+   fitTime($('.s5'),2)}
+
+  // ---- the path: dashes of uneven length, each its own pen stroke, a little off the line
+  const dashes=[];{const tr=$('.tr'),r=rnd(9);let s=5;while(s<LT-3){const len=5.5+r()*5.5,gap=7+r()*6.5,a=rev.getPointAtLength(s),b=rev.getPointAtLength(Math.min(LT,s+len)),j=()=>(r()-.5)*1.7,p=el('path');
+      p.setAttribute('d',`M${(a.x+j()).toFixed(1)},${(a.y+j()).toFixed(1)} Q${((a.x+b.x)/2+j()).toFixed(1)},${((a.y+b.y)/2+j()).toFixed(1)} ${(b.x+j()).toFixed(1)},${(b.y+j()).toFixed(1)}`);
+      p.setAttribute('class','dash');p.style.strokeWidth=(1.9+r()*.9).toFixed(2);tr.appendChild(p);dashes.push({p,l:s+len});s+=len+gap}}
+
+  // =====================================================================
+  // THE ANIMATION. Everything on screen is worked out from one number, the time in seconds:
+  // which pen strokes are drawn, how far the path has got, what part of the drawing is in view, and how much of the sentence is written.
+  // =====================================================================
+  const SPEED=Math.max(.3,Math.min(4,+QS.get('speed')||1));
+  const cl=k=>Math.max(0,Math.min(1,k)),ez=k=>k<.5?2*k*k:1-(2-2*k)*(2-2*k)/2,eo=k=>1-Math.pow(1-k,3);
+
+  // ---- every pen stroke, patch of colour and written word of a drawing, each with its own start and length inside the drawing (0 to 1)
+  const num=(e,k,d)=>{const v=parseFloat(e.style.getPropertyValue(k));return isNaN(v)?d:v};
+  const items=sel=>{const its=[...$(sel).querySelectorAll('.st,.fl,.wipe,.hw')].map(e=>{const c=e.classList,k=c.contains('st')?'st':c.contains('wipe')?'wipe':c.contains('hw')?'hw':'fl';
+      return {el:e,k,up:c.contains('up'),w:num(e,'--w',0),d:k==='fl'?.1:num(e,'--d',.6),p:-1}});
+    const t0=Math.min(...its.map(i=>i.w)),t1=Math.max(...its.map(i=>i.w+i.d));its.forEach(i=>{i.w=(i.w-t0)/(t1-t0);i.d=Math.max(.004,i.d/(t1-t0))});return its};
+  const IT={};['.t0','.win','.s1','.s2','.s3','.s4','.s5','.t9'].forEach(s=>IT[s]=items(s));
+  const put=(it,q)=>{const p=q<=it.w?0:q>=it.w+it.d?1:(q-it.w)/it.d;if(p===it.p)return;it.p=p;const s=it.el.style;
+    if(it.k==='st'){s.opacity=p>0?1:0;s.strokeDashoffset=(1-p).toFixed(3)}
+    else if(it.k==='fl')s.opacity=p.toFixed(2);
+    else if(it.k==='wipe'){s.opacity=p>0?1:0;s.clipPath=p>=1?'none':it.up?`inset(${((1-p)*100).toFixed(1)}% -4px -4px -4px)`:`inset(-4px ${((1-p)*100).toFixed(1)}% -4px -4px)`}
+    else{s.opacity=p>0?1:0;s.clipPath=p>=1?'inset(-12px -8px)':`inset(-12px ${((1-p)*100).toFixed(1)}% -12px -6px)`}};
+
+  // ---- the sentence. Each word is its own piece.
+  const sent=host.parentNode.querySelector('.sent');
+  const TOK=SENT.map((st,n)=>st&&st.flatMap(([w,g,m])=>{const ph=w==='and'?'and'+n:w,ws=w.split(' ');return ws.map((x,i)=>({k:ph+'/'+i,t:x,g:g||'',ph,pt:i===ws.length-1?(m||''):''}))}));
+  // Marked words that follow each other in one colour with nothing between them are one clause and get ONE stroke of marker.
+  TOK.forEach(tk=>tk&&tk.forEach((k,i)=>{const q=tk[i-1];if(k.g)k.ch=q&&q.g===k.g&&!q.pt?q.ch:k.ph}));
+  const html=n=>TOK[n].map(k=>`<span class="w"><span class="tx">${k.t}</span><span class="pt">${k.pt}</span></span>`).join(' ');
+  // when each new word is written and when the marker runs under it, in seconds from the start of the step
+  const CH=.036;
+  const PLAN=TOK.map((tk,n)=>{if(!tk)return {dur:0,w:{},m:{},slide:0};const prev=TOK[n-1]||[],had=new Set(prev.map(k=>k.k)),now=new Set(tk.map(k=>k.k));
+    const slide=prev.some(k=>!now.has(k.k))?.42:0,comma=tk.some(k=>had.has(k.k)&&k.pt&&prev.find(q=>q.k===k.k).pt!==k.pt),o={w:{},m:{},slide};let c=slide?.5:comma?.2:0,len=0;
+    tk.forEach((k,i)=>{if(had.has(k.k))return;const d=Math.max(.1,(k.t.length+k.pt.length)*CH);o.w[k.k]=[c,d];c+=d+.04;if(k.g)len+=k.t.length+1;
+      const nx=tk[i+1];if(k.g&&(!nx||nx.ch!==k.ch)){const md=Math.max(.24,Math.min(.42,len*.02));o.m[k.ch]=[c+.04,md];c+=md+.06;len=0}});
+    o.dur=c;return o});
+  let LAY=[],cur=-1,dom=null;
+  // where every word stands at every step, at this width; the sentence keeps exactly the room its finished form needs, so the drawing below never jumps
+  const measure=()=>{sent.style.minHeight='';LAY=TOK.map((tk,n)=>{if(!tk)return null;sent.innerHTML=html(n);const b=sent.getBoundingClientRect(),o={};
+      [...sent.children].forEach((w,i)=>{const r=w.getBoundingClientRect(),x=w.firstChild.getBoundingClientRect(),p=w.lastChild.getBoundingClientRect();
+        o[tk[i].k]={x:r.left-b.left,y:r.top-b.top,tx:x.left-b.left,ty:x.top-b.top,tw:x.width,th:x.height,px:p.left-b.left,pt:tk[i].pt}});return o});
+    sent.style.minHeight=sent.offsetHeight+'px';cur=-1;dom=null};
+  const hash=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%997};
+  // the words of one clause that stand on one line share one stroke of marker
+  const runsOf=n=>{const runs=[],lay=LAY[n];TOK[n].forEach(k=>{if(!k.g)return;const a=lay[k.k],r=runs[runs.length-1];
+      if(r&&r.ch===k.ch&&Math.abs(r.ty-a.ty)<3){r.x1=a.tx+a.tw;r.keys.push(k.k)}else runs.push({ch:k.ch,g:k.g,x0:a.tx,x1:a.tx+a.tw,ty:a.ty,th:a.th,keys:[k.k],line:runs.filter(q=>q.ch===k.ch).length})});return runs};
+  // A stroke of highlighter as a hand makes it. The wobble depends on where the pen is on the line, not on the stroke,
+  // so when a clause grows the stroke simply goes on from where it stopped.
+  const GRID=22,wob=(i,sd)=>{const r=rnd((i*7919+sd*104729)|0);r();return r()-.5};
+  const ends=r=>{const h=r.th*.4,xa=r.x0-h*.02,xb=r.x1+h*.06,a2=xa+h*.5;return [[xa,xb],[a2,Math.max(a2+8,xb-h*.9)]]};
+  const stroke=(r,c)=>{const h=r.th*.4,sd=hash(r.ch)*31+r.line*7,y=r.ty+r.th*.69,E=ends(r);let out=`<g class="${c||''}">`;
+    const yAt=(x,ps)=>{const q=x/GRID,i=Math.floor(q),f=q-i,a=wob(i,sd+ps),b=wob(i+1,sd+ps);return (a+(b-a)*f)*h*.3-(x-r.x0)*.012+h*.06};
+    const pass=([xs,xe],dy,w,op,ps)=>{const P=[xs];for(let i=Math.ceil((xs+5)/GRID);i*GRID<xe-5;i++)P.push(i*GRID);P.push(xe);const Q=P.map(x=>[x,y+dy+yAt(x,ps)]);
+      let d=`M${Q[0][0].toFixed(1)},${Q[0][1].toFixed(1)}`;for(let j=1;j<Q.length-1;j++){const q=[(Q[j][0]+Q[j+1][0])/2,(Q[j][1]+Q[j+1][1])/2];d+=` Q${Q[j][0].toFixed(1)},${Q[j][1].toFixed(1)} ${q[0].toFixed(1)},${q[1].toFixed(1)}`}d+=` L${Q[Q.length-1][0].toFixed(1)},${Q[Q.length-1][1].toFixed(1)}`;
+      out+=`<path class="g-${r.g}" pathLength="1" d="${d}" stroke-width="${w.toFixed(1)}" stroke-opacity="${op}"/>`};
+    pass(E[0],0,h,.78,0);pass(E[1],h*.16,h*.62,.42,1);return out+'</g>'};
+  const setStep=n=>{cur=n;if(!n){sent.innerHTML='&nbsp;';dom=null;return}
+    const tk=TOK[n],lay=LAY[n],old=LAY[n-1]||{},pl=PLAN[n],inf={};let gh='';
+    tk.forEach(k=>{const a=old[k.k],b=lay[k.k],dx=a?a.x-b.x:0,dy=a?a.y-b.y:0;inf[k.k]={fresh:!a,dx,dy,hop:!!a&&Math.abs(dy)>4,ptNew:!!a&&!!b.pt&&a.pt!==b.pt}});
+    Object.keys(old).forEach(k=>{const a=old[k],b=lay[k],q=TOK[n-1].find(q=>q.k===k);
+      if(!b||inf[k].hop)gh+=`<span class="gh" style="left:${a.x.toFixed(1)}px;top:${a.y.toFixed(1)}px">${q.t}${q.pt}</span>`;
+      else if(a.pt&&a.pt!==b.pt)gh+=`<span class="gh" style="left:${a.px.toFixed(1)}px;top:${a.y.toFixed(1)}px">${a.pt}</span>`});
+    const runs=runsOf(n),was=n>1?runsOf(n-1):[],mode={},chains={};
+    tk.forEach(k=>{if(k.g)(chains[k.ch]=chains[k.ch]||[]).push(inf[k.k])});
+    Object.keys(chains).forEach(c=>{const ws=chains[c],f=ws[0],st=ws.filter(w=>!w.fresh),still=w=>!w.hop&&Math.abs(w.dx)<.6&&Math.abs(w.dy)<.6;
+      mode[c]=!st.length?'fresh':st.length<ws.length?(st.every(still)?'grow':'fade'):ws.every(w=>!w.hop&&Math.abs(w.dx-f.dx)<.6)?'rigid':'fade'});
+    const olds=was.filter(r=>mode[r.ch]==='fade');
+    sent.innerHTML=html(n)+gh+`<svg class="mk">${runs.map(r=>stroke(r)).join('')}${olds.map(r=>stroke(r,'old')).join('')}</svg>`;
+    const W=[...sent.querySelectorAll('.w')].map((e,i)=>Object.assign({el:e,pt:e.lastChild,wr:pl.w[tk[i].k]||[0,.2]},inf[tk[i].k]));
+    const G=[...sent.querySelectorAll('.mk>g')];
+    const R=runs.map((r,i)=>{const f=inf[r.keys[0]],m=mode[r.ch],o=m==='grow'&&was.find(q=>q.ch===r.ch&&Math.abs(q.ty-r.ty)<3),E=ends(r),Eo=o&&ends(o);
+      return {g:G[i],p:[...G[i].children],ch:r.ch,mode:m,dx:f.dx,dy:f.dy,f:E.map(([a,b],j)=>Eo?cl((Eo[j][1]-a)/(b-a)):0)}});
+    Object.keys(chains).forEach(c=>{const ink=R.filter(r=>r.ch===c&&r.f[0]<.995),[ms,md]=pl.m[c]||[0,.3];ink.forEach((r,j)=>{r.ms=ms+md*j/ink.length;r.md=md/ink.length})});
+    dom={W,R,OLD:G.slice(runs.length),GH:[...sent.querySelectorAll('.gh')],pl}};
+  const stepAt=u=>{if(!dom)return;const {W,R,OLD,GH,pl}=dom,e=pl.slide?eo(cl((u-.12)/pl.slide)):1;
+    W.forEach(w=>{const s=w.el.style;
+      if(w.fresh){const p=cl((u-w.wr[0])/w.wr[1]);s.opacity=p>0?1:0;s.clipPath=p>=1?'none':`inset(-30% ${((1-p)*104-4).toFixed(1)}% -30% -10%)`}
+      else if(w.hop)s.opacity=cl((u-.2)/.28).toFixed(2);
+      else{s.transform=e>=1||(!w.dx&&!w.dy)?'none':`translate(${(w.dx*(1-e)).toFixed(2)}px,${(w.dy*(1-e)).toFixed(2)}px)`;if(w.ptNew)w.pt.style.opacity=(pl.slide?cl((u-.2)/.3):cl(u/.14)).toFixed(2)}});
+    GH.forEach(g=>g.style.opacity=(1-cl(u/.18)).toFixed(2));
+    OLD.forEach(g=>g.style.opacity=(1-e).toFixed(2));
+    R.forEach(r=>{if(r.mode==='fresh'||r.mode==='grow'){const t=[r.ms==null?1:cl((u-r.ms)/(r.md*.7)),r.ms==null?1:cl((u-r.ms-r.md*.45)/(r.md*.55))];
+        t.forEach((p,i)=>{const s=r.p[i].style,q=r.f[i]+(1-r.f[i])*p;s.opacity=q>0?1:0;s.strokeDashoffset=(1-q).toFixed(3)})}
+      else{r.p.forEach(p=>{p.style.opacity=1;p.style.strokeDashoffset=0});
+        if(r.mode==='rigid')r.g.setAttribute('transform',e>=1?'':`translate(${(r.dx*(1-e)).toFixed(2)},${(r.dy*(1-e)).toFixed(2)})`);else r.g.style.opacity=e.toFixed(2)}})};
+
+  // ---- the running order. In each beat the path walks on, then the pen draws, and the words are written while the pen is finishing,
+  //      so that drawing and words land together.
+  const build=ph=>{const cues=[],legs=[],cams=[],says=[],MARKS={};let t=.2;
+    const draw=(sel,D,par)=>{cues.push({items:IT[sel],T:t,D});if(!par)t+=D};
+    const walk=(to,D,par)=>{legs.push([t,t+D,to]);if(!par)t+=D};
+    const look=(name,D,par)=>{cams.push([t,t+D,name]);if(!par)t+=D};
+    const rest=d=>{t+=d};
+    const beat=(n,travel,sel,D,after)=>{const d=PLAN[n].dur;travel();
+      const t0=t;draw(sel,D);const st=Math.max(t0+.3*D,t+.12-d);says.push([st,n]);t=Math.max(t,st+d);
+      if(after)after();rest(.4)};
+    // The pace is not even: the time, the window and the path go quickly; the five drawings keep their time and each is held a moment.
+    draw('.t0',.3);draw('.win',.75);rest(.2);MARKS.open=t;
+    beat(1,()=>walk(L.beans,.35),'.s1',1.5);MARKS.beans=t;
+    beat(2,()=>walk(L.grind,.5),'.s2',1.6);MARKS.grind=t;
+    beat(3,()=>{if(ph)look('kettle',.65,true);walk(L.kettle,.65)},'.s3',1.4);MARKS.kettle=t;
+    beat(4,()=>walk(L.pour,.5),'.s4',1.6);MARKS.pour=t;
+    beat(5,()=>{if(ph)look('cup',.65,true);walk(L.cup,.65)},'.s5',1.4,()=>draw('.t9',.3));MARKS.end=t-.4;
+    return {cues,legs,cams,says,MARKS,END:t-.4}};
+
+  // ---- one moment of the film
+  let TL=null,phone=false,S=0,vbWas='';
+  const boxOf=([x,y,w,h])=>{const a=svg.clientWidth/svg.clientHeight;let vw=w,vh=h,hang=false;if(vw/vh<a)vw=vh*a;else{vh=vw/a;hang=true}
+    let vx=x+w/2-vw/2,vy=hang?y:y+h/2-vh/2;
+    vx=vw<=SW+2*MG?Math.max(-MG,Math.min(SW-vw+MG,vx)):(SW-vw)/2;if(!hang)vy=vh<=SH?Math.max(0,Math.min(SH-vh,vy)):(SH-vh)/2;
+    return [vx,vy,vw,vh]};
+  const frame=s=>{S=s;
+    TL.cues.forEach(c=>{const q=(s-c.T)/c.D;c.items.forEach(it=>put(it,q))});
+    let l=L.start,from=L.start;
+    for(const [t0,t1,to] of TL.legs){if(s>=t1){l=from=to;continue}if(s>t0)l=from+(to-from)*ez((s-t0)/(t1-t0));break}
+    const head=l+.5;dashes.forEach(d=>{const on=d.l<=head;if(on!==d.on){d.on=on;d.p.classList.toggle('on',on)}});
+    let b=boxOf(VIEWS.open[phone?1:0]);
+    for(const [t0,t1,name] of TL.cams){const to=boxOf(VIEWS[name][phone?1:0]);if(s>=t1){b=to;continue}if(s>t0){const k=ez((s-t0)/(t1-t0));b=b.map((v,i)=>v+(to[i]-v)*k)}break}
+    const vb=b.map(v=>v.toFixed(1)).join(' ');if(vb!==vbWas){vbWas=vb;svg.setAttribute('viewBox',vb)}
+    let n=0,u=0;for(const [t,m] of TL.says){if(s>=t){n=m;u=s-t}else break}
+    if(n!==cur)setStep(n);stepAt(u)};
+  const band=host.parentNode;let wasW=0,wasH=0;
+  const fit=()=>{const W=band.clientWidth,ph=W<640;band.classList.toggle('ph',ph);band.style.setProperty('--jw',W+'px');measure();wasW=W;wasH=band.clientHeight;if(!svg.clientHeight)return;if(!TL||ph!==phone){phone=ph;TL=build(ph)}frame(Math.min(S,TL.END))};
+
+  // ---- playing it
+  let raf=0,playing=false,last=0,frozen=false;
+  const stop=()=>{cancelAnimationFrame(raf);playing=false};
+  const play=from=>{stop();S=from||0;playing=true;last=0;
+    const tick=now=>{if(last)S+=Math.min(.05,(now-last)/1000)*SPEED;last=now;if(S>=TL.END){frame(TL.END);playing=false;return}frame(S);raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)};
+  fit();new ResizeObserver(()=>{if(band.clientWidth!==wasW||band.clientHeight!==wasH)fit()}).observe(band);
+  host._t=s=>{stop();frozen=true;frame(Math.max(0,Math.min(s,TL.END)));return {t:+S.toFixed(2),end:+TL.END.toFixed(2),marks:TL.MARKS,phone}};host._play=()=>{frozen=false;play(0)};host._L=L;host._s=()=>({S:+S.toFixed(2),playing});
+  const qt=QS.get('t'),qa=QS.get('at');
+  if(qt!=null||qa){frozen=true;frame(qa&&TL.MARKS[qa]!=null?TL.MARKS[qa]:qt==='end'?TL.END:Math.max(0,Math.min(+qt||0,TL.END)));return}
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){frozen=true;frame(TL.END);return}
+  frame(0);
+  // a tap while it plays finishes it; a tap on the finished drawing plays it again
+  host.parentNode.addEventListener('click',()=>{if(frozen)return;if(playing){stop();frame(TL.END)}else play(0)});
+  new IntersectionObserver((es,o)=>{if(es.some(e=>e.isIntersecting)){o.disconnect();setTimeout(()=>play(0),300)}},{threshold:.5}).observe(host.parentNode);
+}
+{const need=['600 40px Caveat'],go=()=>document.querySelectorAll('.stage').forEach(mount);
+ (document.fonts&&document.fonts.load?Promise.all(need.map(n=>document.fonts.load(n))).catch(()=>{}):Promise.resolve()).then(go)}
+</script>
+</body>
+</html>

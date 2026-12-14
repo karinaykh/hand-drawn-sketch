@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Icon set: teaching and learning with AI</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<script src="../rough.js"></script>
+<script src="../kit.js"></script>
+<style>
+/* A SET OF EIGHT STILL ICONS in one hand, built on the hand-drawn-sketch kit. No animation.
+   Colour rule: everything is ink. Two colours, one small touch per icon:
+   --amber is the learner's side (what a person thinks, marks, holds or earns);
+   --teal is the AI's side (what the AI says or makes).
+   Colours are written as hex so the exported SVG files work in PowerPoint and Keynote. */
+:root{--paper:#fbf8f1;--ink:#2a2522;--amber:#e3901c;--teal:#17968c;--kraft:#cdb693;--night:#2c3340;--chalk:#f4efe4}
+html,body{margin:0;background:var(--paper)}
+.stage{width:min(100%,1100px);margin:0 auto;padding:44px 0 40px;box-sizing:border-box}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);row-gap:34px;margin:0 0 46px}
+.grid figure{margin:0;display:flex;flex-direction:column;align-items:center}
+.grid svg{width:132px;height:132px;display:block}
+.grid figcaption{font:400 30px/1 "Gaegu",cursive;color:var(--ink);margin-top:6px}
+.strip{display:grid;grid-template-columns:repeat(8,1fr);justify-items:center;padding:16px 0;margin:0 36px 14px;border-radius:6px}
+.strip svg{width:48px;height:48px;display:block}
+.strip.kraft{background:var(--kraft)}
+.strip.night{background:var(--night)}
+@media (max-width:639px){
+  .stage{padding:26px 0 24px}
+  .grid{grid-template-columns:repeat(2,1fr);row-gap:22px;margin-bottom:30px}
+  .grid svg{width:96px;height:96px}
+  .grid figcaption{font-size:26px;margin-top:4px}
+  .strip{grid-template-columns:repeat(4,1fr);row-gap:14px;margin:0 16px 12px;padding:14px 0}
+}
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="grid"></div>
+  <div class="strip light"></div>
+  <div class="strip kraft"></div>
+  <div class="strip night"></div>
+</main>
+<script>
+// ---------- the set: file name, label, a description for screen readers, the seed of its pen, its tilt in degrees
+const SET=[
+  ['light-bulb','idea','A light bulb with rays, glowing amber.',21,4],
+  ['open-book','read','An open book with one line highlighted in amber.',22,-3],
+  ['pencil','write','A pencil pointing down to the left, its body amber.',23,0],
+  ['magnifying-glass','research','A magnifying glass with an amber handle.',24,-4],
+  ['chat','chat','Two speech bubbles; the reply is written in teal.',25,2],
+  ['ai-spark','AI','A four-pointed spark in teal with a small spark beside it.',26,5],
+  ['laptop','build','A laptop with a teal block on its screen.',27,-2.5],
+  ['graduation-cap','graduate','A graduation cap with an amber tassel.',28,3]
+];
+
+// ---------- one icon lives in a 100 by 100 box; the drawing's own space has 0,0 at the centre of the box and reaches about 38 units each way.
+// Line widths are the same in every icon: W for the outline, T for inner detail, M for a marker stroke of colour.
+const W=3.2,T=2.1,M=5;
+
+const DRAW={
+  // Reference: photograph of a 230 V E27 bulb (Wikipedia, "Incandescent light bulb"). Width to height about 0.61;
+  // the screw base is about 0.37 of the globe's width and a quarter of the height; the globe is widest a third of the way down.
+  'light-bulb':(P)=>{const {O,D,tint,C}=P;
+    O('M-8,17 C-9,7 -21,3 -21,-11 C-21,-25 -10,-32 1,-31 C13,-30 21,-22 20,-9 C19,3 10,8 9,16');
+    D('M-9,22 L9,20');D('M-8,28 L8,26.5');D('M-5,33 Q0,37 5,32');
+    tint('M-10,-9 C-10,-18 -3,-22 3,-21 C10,-20 13,-13 12,-6 C11,1 5,4 0,3 C-6,2 -10,-2 -10,-9 Z',C.amber,2,1);
+    // rays: three flicks of different lengths, none level
+    D('M1,-42 L0,-36',{w:2.4});D('M-31,-31 L-25,-26',{w:2});D('M30,-33 L25,-28.5',{w:2.3});D('M-36,-9 L-29,-10',{w:1.9})},
+
+  // Drawn from the object, not from a photograph: an open hardback seen from the reader's side, pages rising from the spine.
+  'open-book':(P)=>{const {O,D,mark,C}=P;
+    O('M-2,-17 C-12,-25 -26,-25 -37,-19');O('M-37,-20 L-36,21');O('M-36,21 C-25,16 -12,17 -1,24');
+    O('M0,-16 C11,-25 25,-23 36,-16',{w:W*.9});O('M36,-17 L37,19',{w:W*.9});O('M37,20 C27,14 12,17 3,23');
+    D('M-1,-15 L0,25');
+    D('M-30,-10 Q-19,-14 -8,-9');D('M-30,1 Q-21,-3 -13,0');
+    mark('M8,-8 Q18,-13 29,-9',C.amber);D('M8,3 Q16,-1 24,2')},
+
+  // Reference: a hexagonal wooden pencil is about 7 mm by 190 mm. By convention an icon shortens it to about 1 to 5; the cone, ferrule and eraser keep their real order.
+  'pencil':(P)=>{const {K,g,C}=P,g2=K.grp(g,1,-1,1.08,-42),Q=sub(P,g2);
+    Q.O('M-22,-8 L30,-8.5');Q.O('M-21,8 L31,7.5');Q.O('M-21,-8.5 L-42,.5');Q.O('M-42,.5 L-22,8.5');
+    Q.D('M-22,-7 Q-17,0 -21,7');Q.D('M30,-9 L31,8');Q.O('M30,-8.5 Q43,-10 43,0 Q43,8 32,7.5',{w:W*.9});
+    Q.tint('M-13,-5 L24,-5.5 L25,5 L-12,5.5 Z',C.amber,1,1.5,-20);
+    Q.tint('M-42,.5 L-35,-3 L-35,3.5 Z',K.ink,0,0,-40,1.5)},
+
+  // Reference: photograph of a hand lens (Wikipedia, "Magnifying glass"). The lens is the large part; the handle is about as long as the lens is wide, shortened a little here to fit the box.
+  'magnifying-glass':(P)=>{const {K,O,D,tint,C}=P;
+    O(K.loop(-10,-10,25.5,25,241,{ex:.12,miss:.07}),{over:0});
+    D('M-26,-15 Q-24,-26 -14,-30');
+    D('M9,9 L14,14');
+    O('M10,17 L28,37');O('M18,10 L37,29');O('M28,37 Q36,39 37,29',{w:W*.9});
+    tint('M14,15 L19,11 L35,29 L29,35 Z',C.amber,.5,1,-10)},
+
+  // Drawn from convention: two speech bubbles, the second one answering the first.
+  'chat':(P)=>{const {O,D,mark,C}=P;
+    O('M12,-12 L12,-27 Q12,-34 5,-34 L-30,-35 Q-37,-34 -37,-27 L-37,-9 Q-37,-2 -30,-2',{over:1});
+    O('M-30,-2 L-33,8');O('M-33,8 L-21,-2');O('M-21,-2 L-12,-2',{over:1});
+    O('M-8,-3 Q-8,-9 -1,-8 L30,-9 Q37,-9 37,-2 L37,17 Q37,24 30,24 L26,24',{over:1});
+    O('M27,24 L31,35');O('M31,35 L17,24');O('M17,24 L-2,25 Q-8,25 -8,18 L-8,2',{over:1});
+    D('M-28,-24 L0,-25');D('M-28,-15 L-13,-15');
+    mark('M1,2 L28,1',C.teal);mark('M1,13 L17,12.5',C.teal)},
+
+  // Drawn from convention: the four-pointed spark that stands for AI, with a small second spark.
+  'ai-spark':(P)=>{const {O,D,tint,C}=P;
+    tint('M-4,-24 Q2,-4 17,2 Q2,8 -3,27 Q-9,8 -24,4 Q-10,-3 -4,-24 Z',C.teal,2,1.5,-38,3.6);
+    O('M-4,-35 Q3,-5 26,2',{amp:.8});O('M26,2 Q3,10 -3,38',{amp:.8});O('M-3,37 Q-10,10 -34,4',{amp:.8});O('M-33,4 Q-11,-4 -4,-34',{amp:.8});
+    D('M27,-39 L28,-22',{w:2.4});D('M19,-30 L36,-31',{w:2.2})},
+
+  // Drawn from the object, not from a photograph: a 16 to 10 screen seen from the front, the keyboard as a flat wedge below it.
+  'laptop':(P)=>{const {O,D,tint,C}=P;
+    O('M-30,-32 L29,-34',{w:W*.9});O('M29,-34 L31,7');O('M-30,-33 L-29,9');O('M-29,9 L28,7',{w:W*.9,over:1});
+    O('M-30,11 L-40,26');O('M32,9 L39,24');O('M-41,27 L40,25');
+    D('M-9,18 L8,17.5');
+    D('M-21,-22 L-6,-23');D('M-21,-12 L-11,-12.5');
+    tint('M4,-25 L23,-25.5 L23,-9 L4,-8.5 Z',C.teal,1,1,-35)},
+
+  // Reference: photograph of a mortarboard being worn (Wikipedia, "Square academic cap"). A flat square board about twice as wide as the skull cap under it, the tassel hanging over one edge.
+  'graduation-cap':(P)=>{const {O,D,mark,C}=P;
+    O('M-38,-9 L-1,-25',{w:W*.85});O('M-1,-25 L38,-10',{w:W*.85});O('M38,-10 L2,7');O('M2,7 L-38,-9');
+    O('M-23,0 L-22,16');O('M-22,16 Q-1,28 17,18',{over:1});O('M20,0 L20,15');
+    D('M0,-10 L33,-7');D('M33,-7 L34,13');
+    mark('M34,13 L35,27',C.amber)}
+};
+
+// the pens of one icon, all drawing into the group node
+function sub(P,node){const {K}=P,put=n=>{node.appendChild(n);return n};return {
+  // O: an outline stroke. D: a thinner detail stroke, one pass. mark: one stroke of marker. tint: a scribbled patch laid a little off its outline.
+  O:(d,o={})=>put(K.hand(d,o.w||W,{amp:1.1,over:1.9,step:8,...o})),
+  D:(d,o={})=>put(K.hand(d,o.w||T,{amp:.7,over:1.2,step:8,second:false,...o})),
+  mark:(d,col)=>put(K.hand(d,M,{stroke:col,amp:.8,over:1,step:8,second:false,r:.6})),
+  tint:(d,col,dx,dy,ang,gap)=>{const n=K.scrib(d,col,{gap:gap||3,w:2,ang:ang==null?-40:ang,r:1.3});n.setAttribute('transform',`translate(${dx},${dy})`);return put(n)}}}
+
+// makeIcon(host, row, ink): draws one icon into a new svg inside host and returns the svg
+function makeIcon(host,[name,label,alt,seed,tilt],ink,C){
+  const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('fill','none');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
+  svg.setAttribute('role','img');svg.setAttribute('aria-label',alt);svg.dataset.name=name;host.appendChild(svg);
+  const K=sketchKit(svg,{ink,paper:'none',seed}),g=K.grp(svg,50,50,1,tilt),P={K,g,C};
+  Object.assign(P,sub(P,g));DRAW[name](P);
+  // the kit's measuring path is not part of the drawing
+  svg.querySelector(':scope > path').remove();
+  return svg}
+
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C={amber:css('--amber'),teal:css('--teal')},grid=document.querySelector('.grid');
+SET.forEach(row=>{const f=document.createElement('figure'),c=document.createElement('figcaption');makeIcon(f,row,css('--ink'),C);c.textContent=row[1];f.appendChild(c);grid.appendChild(f)});
+// the small strips: the same drawings again at 48 px, on light paper, on kraft paper, and in chalk on a dark slide
+[['.light','--ink'],['.kraft','--ink'],['.night','--chalk']].forEach(([sel,ink])=>SET.forEach(row=>makeIcon(document.querySelector(sel),row,css(ink),C)));
+
+// exportSet(which): every icon of one strip as a standalone SVG file's text, keyed by name. Used once by a script to write the svg folder.
+window.exportSet=sel=>{const out={};document.querySelectorAll(sel+' svg').forEach(s=>{const c=s.cloneNode(true);c.setAttribute('width','96');c.setAttribute('height','96');c.removeAttribute('data-name');
+  const t=document.createElementNS('http://www.w3.org/2000/svg','title');t.textContent=s.getAttribute('aria-label');c.insertBefore(t,c.firstChild);out[s.dataset.name]=new XMLSerializer().serializeToString(c)});return out};
+// the skill's checking scripts look for this hook; a still has only one moment
+document.querySelector('.stage')._t=()=>({t:0,end:0});
+</script>
+</body>
+</html>
